@@ -1,12 +1,15 @@
 # ADR 0008: P1 isolation split
 
-- Status: Accepted
+- Status: Accepted; amended by 0094
 - Status notes: [ADR 0022](0022-public-repo-isolation.md) names the
   public-repository default and diagnose fail-closed when the container
   topology is missing. [ADR 0027](0027-guest-reachability-ask.md) keeps
   the reachability grant in policy until a final image ask exists.
-  [ADR 0028](0028-container-isolation-profile.md) retains the container
-  as the only supported isolation profile.
+  [ADR 0028](0028-container-isolation-profile.md) keeps the container
+  as a supported isolation profile and the default.
+  [ADR 0094](0094-guest-kernel-isolation-profile.md) adds a second
+  profile, `machine`, in which each environment has its own guest
+  kernel.
 - Date: 2026-09-15
 - Amends: [ADR 0001](0001-environment-plane.md) (OS sandbox assignment
   that was a working assumption before Phase 1). [ADR 0002](0002-grok-acp-agent-set.md)

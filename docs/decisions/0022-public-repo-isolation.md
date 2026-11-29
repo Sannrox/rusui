@@ -1,6 +1,12 @@
 # ADR 0022: Public-repository unattended sessions default to the container driver
 
-- Status: Accepted
+- Status: Accepted; amended by 0094
+- Status notes: [ADR 0094](0094-guest-kernel-isolation-profile.md) D7
+  keeps this fence under either profile. Machine isolation for
+  `visibility: public` is the runner's configured profile; `container`
+  stays the default. On a `machine` runner the fail-closed check is
+  `machine_profile`, and public-repository work never falls back to
+  `container` or `process`.
 - Date: 2026-09-26
 - Amends: [ADR 0008](0008-p1-isolation-split.md) (names the public-repository
   default and the fail-closed startup when that topology is missing).
