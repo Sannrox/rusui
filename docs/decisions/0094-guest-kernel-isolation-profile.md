@@ -1,6 +1,6 @@
 # ADR 0094: A verified operator backend gives each environment its own guest kernel
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-18
 - Amends: [ADR 0028](0028-container-isolation-profile.md) D1 and D4
   (supersedes in part: the container is no longer the only profile, and
@@ -17,10 +17,8 @@
   [#683](https://github.com/Sannrox/rusui/issues/683),
   [#685](https://github.com/Sannrox/rusui/issues/685).
 - Discussion: none. GitHub Discussions are disabled. Merging with this
-  status changed to Accepted is the acceptance act, and requires the
-  spike result in Validation to be attached first. The same change adds
-  "amended by 0094" to the status lines of ADR 0007, 0008, 0022 and 0028;
-  a proposal does not.
+  status is the acceptance act. The spike result is attached to
+  [#694](https://github.com/Sannrox/rusui/issues/694#issuecomment-6977531503).
 
 ## Context
 
@@ -210,11 +208,12 @@ start unless `machine_profile` is ready, and it never falls back to
 
 ## Validation and reversal
 
-Before acceptance, a time-boxed spike, not merged, attaches to #694: a
-backend program for one existing virtual machine service implements D2;
-two environments boot from the guest image and pass the D4 checks, and
-one runs a guest turn over its stdio protocol through the guest link,
-sleeps, and wakes, with the measured wake time.
+A time-boxed spike, not merged, is attached to
+[#694](https://github.com/Sannrox/rusui/issues/694#issuecomment-6977531503):
+a backend program for one existing virtual machine service implemented
+D2; two environments booted from the guest image and passed the D4
+checks; one ran a guest turn over its stdio protocol through the guest
+link, slept, and woke in 2.5 s.
 
 After the driver lands: the #683 adversarial suite passes against
 `machine`; `machine_profile` is not ready against a backend that returns

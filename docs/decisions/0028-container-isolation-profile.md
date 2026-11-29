@@ -1,6 +1,11 @@
 # ADR 0028: The supported machine isolation profile remains the container
 
-- Status: Accepted
+- Status: Accepted; amended by 0094
+- Status notes: [ADR 0094](0094-guest-kernel-isolation-profile.md)
+  supersedes D1 and D4 in part: the container is no longer the only
+  profile, and the second profile is bounded by a verified contract
+  instead of one named backend. D2 (snapshot is a prepared tree) and
+  D3 (process and local stay out) stand.
 - Date: 2026-09-27
 - Amends: [ADR 0008](0008-p1-isolation-split.md) (machine isolation is a
   container), [ADR 0007](0007-environment-snapshot.md) (snapshot is the
