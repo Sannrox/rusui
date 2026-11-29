@@ -40,17 +40,20 @@ type Server struct {
 	ActorToks  map[string]string
 	OIDC       *oidc.Verifier
 	// OIDCSubjects maps an issuer-vouched sub to its tenant and actor (ADR 0088).
-	OIDCSubjects     map[string]VouchedSubject
-	SlackSec         string
-	SlackUsers       map[string]bool
-	PolicyPath       string
-	Guest            string // acp.GuestGrok (default) or acp.GuestClaude
-	GuestVersion     string // set only when the operator names a pinned guest version
-	GuestModel       string // RUSUI_GUEST_MODEL; copied into the Claude guest
-	OTelEndpoint     string // unset: no export; a dead collector must not fail a turn
-	ModelProvider    string // ProviderXAI (default) or ProviderAnthropic
-	ModelKey         string
-	ModelOrigin      *url.URL // operator model upstream; keyless forwarding allowed
+	OIDCSubjects  map[string]VouchedSubject
+	SlackSec      string
+	SlackUsers    map[string]bool
+	PolicyPath    string
+	Guest         string // acp.GuestGrok (default) or acp.GuestClaude
+	GuestVersion  string // set only when the operator names a pinned guest version
+	GuestModel    string // RUSUI_GUEST_MODEL; copied into the Claude guest
+	OTelEndpoint  string // unset: no export; a dead collector must not fail a turn
+	ModelProvider string // ProviderXAI (default) or ProviderAnthropic
+	ModelKey      string
+	ModelOrigin   *url.URL // operator model upstream; keyless forwarding allowed
+	// MCPGatewayKey signs the subject token the MCP proxy presents to
+	// defaults.mcp_gateway. Empty refuses gateway-mode calls.
+	MCPGatewayKey    string
 	GitHubToken      string
 	GitHubTokens     gh.TokenSource
 	AgentGitHubToken string // operator credential for implement sessions (ADR 0015)
@@ -198,6 +201,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /jobs/{id}/fail", s.fail)
 	mux.Handle("/model-proxy/", http.HandlerFunc(s.modelProxy))
 	mux.Handle("/git-proxy/", http.HandlerFunc(s.gitProxy))
+	mux.Handle("/mcp-proxy", http.HandlerFunc(s.mcpProxy))
+	mux.Handle("/mcp-proxy/", http.HandlerFunc(s.mcpProxy))
 	return s.withPrincipal(mux)
 }
 
@@ -745,12 +750,9 @@ func (s *Server) claim(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			// Gateway mode applies to every session, project or not.
-			if servers := pol.SessionMCPServers(p); len(servers) > 0 {
-				out["mcp_servers"] = servers
-			}
-			if pol.MCPGateway != "" {
-				out["mcp_gateway"] = pol.MCPGateway
-			}
+			// The guest receives the plane MCP proxy URL.
+			driver, _ := out["driver"].(string)
+			assignMCPServers(out, pol, p, r, driver)
 		}
 	}
 	if _, ok := out["model_base_url"]; !ok {

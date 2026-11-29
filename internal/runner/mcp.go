@@ -38,7 +38,7 @@ func (a *Assignment) mcpServers() ([]MCPServer, error) {
 }
 
 // authenticated reports whether s receives the turn credential. Only the
-// gateway does; a direct server never sees a plane credential.
+// plane MCP proxy does; a direct server never sees a plane credential.
 func (a *Assignment) authenticated(s MCPServer) bool {
 	return a.MCPGateway != "" && s.URL == a.MCPGateway
 }

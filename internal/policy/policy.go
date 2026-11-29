@@ -746,8 +746,8 @@ func validMCPURL(raw string) error {
 }
 
 // SessionMCPServers is the remote MCP server list for a session in p. In
-// gateway mode it is the gateway alone; the runner authenticates it with the
-// turn credential.
+// gateway mode it is the gateway alone. The claim assignment places the
+// plane MCP proxy URL on the assignment.
 func (e *Effective) SessionMCPServers(p Project) []MCPServer {
 	if e.MCPGateway != "" {
 		return []MCPServer{{Name: MCPGatewayName, URL: e.MCPGateway}}

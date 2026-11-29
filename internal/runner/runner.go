@@ -105,8 +105,8 @@ type Assignment struct {
 	Input             json.RawMessage   `json:"input"`
 	GuestSessionID    string            `json:"guest_session_id,omitempty"`
 	// MCPServers are the remote MCP tool servers for the turn. When
-	// MCPGateway is set the plane sends only the gateway, which the guest
-	// reaches with the turn credential; third-party credentials stay there.
+	// MCPGateway is set the plane sends only the plane MCP proxy, which the
+	// guest reaches with the turn credential; the plane redeems it.
 	MCPServers []MCPServer `json:"mcp_servers,omitempty"`
 	// EgressAllow are the custom egress class's destinations (host:port)
 	// the guest link forwards for the turn, in addition to the plane.

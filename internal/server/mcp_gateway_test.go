@@ -30,13 +30,20 @@ func TestGatewayModeAssignsOnlyTheGateway(t *testing.T) {
 	t.Cleanup(hs.Close)
 
 	a := claim(t, hs, e, false)
-	if a.MCPGateway != gateway || len(a.MCPServers) != 1 || a.MCPServers[0] != (runner.MCPServer{Name: policy.MCPGatewayName, URL: gateway}) {
-		t.Fatalf("gateway %q servers %+v", a.MCPGateway, a.MCPServers)
+	proxy := hs.URL + "/mcp-proxy"
+	if a.MCPGateway != proxy || len(a.MCPServers) != 1 || a.MCPServers[0] != (runner.MCPServer{Name: policy.MCPGatewayName, URL: proxy}) {
+		t.Fatalf("proxy %q servers %+v", a.MCPGateway, a.MCPServers)
+	}
+	if strings.Contains(a.MCPGateway, "gateway.example") || a.MCPServers[0].URL == gateway {
+		t.Fatalf("guest still sees the gateway: %+v", a.MCPServers)
 	}
 	// The session holds only its turn credential; no MCP server secret.
 	for _, kv := range runner.DriverEnv(a, t.TempDir(), "/usr/bin") {
 		if strings.Contains(strings.ToLower(kv), "mcp") {
 			t.Fatalf("session env carries mcp state: %s", kv)
+		}
+		if strings.Contains(kv, gateway) {
+			t.Fatalf("session env carries the gateway: %s", kv)
 		}
 	}
 }
