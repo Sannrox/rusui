@@ -152,7 +152,7 @@ Named container CPU and memory: `small` (1 CPU, 2 GiB), `medium` (2 CPU, 4 GiB),
 _Avoid_: hypervisor, second host
 
 **Per-turn grant**:
-The only credential in a P1 guest (ADR 0080): D3’s 32-byte token, ten-minute TTL, hashed at rest, renewed on heartbeat. Git HTTP auth and `XAI_API_KEY` in the guest are this grant, not GitHub or xAI secrets. Git and model proxies still redeem it. One optional package-registry identity may be minted beside it ([ADR 0097](docs/decisions/0097-package-registry-guest-identity.md)).
+The only credential in a P1 guest (ADR 0080): D3’s 32-byte token, ten-minute TTL, hashed at rest, renewed on heartbeat. Git HTTP auth and `XAI_API_KEY` in the guest are this grant, not GitHub or xAI secrets. Git, model, and MCP proxies still redeem it. One optional package-registry identity may be minted beside it ([ADR 0097](docs/decisions/0097-package-registry-guest-identity.md)).
 _Avoid_: PAT, installation token, `auth.json`, xAI API key, durable registry or cloud key (in the guest)
 
 **Package-registry identity**:
@@ -172,7 +172,7 @@ A project script stored next to `policy.yaml` at `hooks/<slug>/pre-clone` and `h
 _Avoid_: services file from another product, operator token in hook env
 
 **Plane proxy**:
-Git smart-HTTP and model egress on the plane, which redeem a grant for the real token. GitHub REST stays plane-internal. The guest may reach only these endpoints under egress `trusted`. HTTPS to `rusui.plane`; plane CA at `/usr/local/share/ca-certificates/rusui-plane.crt`. Snapshot prepare uses a read-only grant on the same git proxy. A disconnected or local-inference session profile is not selected ([ADR 0042](docs/decisions/0042-disconnected-execution-deferred.md)).
+Git smart-HTTP, model egress, and MCP gateway calls on the plane, which redeem a grant for the real token or a signed subject token. GitHub REST stays plane-internal. The guest may reach only these endpoints under egress `trusted`. HTTPS to `rusui.plane`; plane CA at `/usr/local/share/ca-certificates/rusui-plane.crt`. Snapshot prepare uses a read-only grant on the same git proxy. A disconnected or local-inference session profile is not selected ([ADR 0042](docs/decisions/0042-disconnected-execution-deferred.md)).
 _Avoid_: runner-side proxy, `api.github.com` from the guest, PAT on the runner disk, HTTP to the proxies from a container guest, offline session kind
 
 **Source**:

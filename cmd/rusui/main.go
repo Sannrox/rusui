@@ -367,6 +367,7 @@ func main() {
 		ModelProvider:     model.Provider,
 		ModelKey:          model.Key,
 		ModelOrigin:       model.Origin,
+		MCPGatewayKey:     os.Getenv("RUSUI_MCP_GATEWAY_KEY"),
 		GitHubToken:       token,
 		GitHubTokens:      tokens,
 		AgentGitHubToken:  os.Getenv("RUSUI_AGENT_GITHUB_TOKEN"),

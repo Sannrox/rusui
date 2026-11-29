@@ -767,7 +767,7 @@ What v1 does enforce:
   complete, and fail accept that secret or the runner turn token.
   Claim mints two secrets ([ADR 0075](docs/decisions/0075-split-guest-grant-from-runner.md)):
   the runner turn token (actions, approvals, terminal, complete/fail)
-  and a guest grant (model proxy and git proxy only). The process
+  and a guest grant (model, git, and MCP proxies). The process
   driver environment contains only an allowlist and `RUSUI_TURN_TOKEN`
   set to the guest grant (32 random bytes, hashed at rest, ten-minute
   TTL). `complete`/`fail` include `lease_generation` and

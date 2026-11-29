@@ -172,6 +172,7 @@ reported and exits successfully.
 | `RUSUI_CORE_URL` | no | Core HTTP/JSON base URL for definition drafts ([ADR 0084](decisions/0084-core-draft-actions.md)). Draft RPCs are experimental on core (`SEKAI_EXPERIMENTAL_RPCS`). Unset: Complete still records `core.draft`; apply refuses. The guest never receives this URL. |
 | `RUSUI_CORE_TOKEN` | with `RUSUI_CORE_URL` | Plane-held bearer for `RUSUI_CORE_URL`. Required when the URL is set. Never injected into the guest. |
 | `RUSUI_PACKAGE_REGISTRY_TOKEN` | when `package_registry` is named | Plane-held durable issuer credential ([ADR 0097](decisions/0097-package-registry-guest-identity.md)). The guest receives only a minted token. Unset fails the turn closed if the audience is named. Never injected into the guest. |
+| `RUSUI_MCP_GATEWAY_KEY` | when `defaults.mcp_gateway` is set | HMAC secret the plane MCP proxy uses to sign the subject token it presents to the gateway. Unset refuses gateway-mode calls (HTTP 503). Never injected into the guest. |
 | `RUSUI_DISABLE_COAUTHOR_TRAILER` | no | `1` drops `Co-authored-by: rusui <noreply@rusui.invalid>` from agent commits. |
 | `RUSUI_DISABLE_SESSION_TRAILER` | no | `1` drops `Rusui-Session: <session id>` from agent commits. |
 | `RUSUI_SESSION_URL` | no | Template that makes the `Rusui-Session` trailer a link: an absolute `https` URL with exactly one `{session}` in its path, replaced by the session id, for example `https://<plane origin>/console/sessions/{session}`. Userinfo, a query or a fragment fail startup. Unset, the trailer is the session id. Attribution only; the URL grants no access. |
@@ -372,6 +373,7 @@ reported reason. See [ARCHITECTURE.md](../ARCHITECTURE.md#process-boundary).
 | `POST` | `/approvals/{id}` | operator or worker token; JSON `decision` `allow` or `deny`; 204 |
 | `*` | `/model-proxy/` | guest grant (HTTPS for container guests); runner turn token refused |
 | `*` | `/git-proxy/github.com/` | prepare or guest grant; push only with a guest grant on the session ref prefix |
+| `*` | `/mcp-proxy` | guest grant (HTTPS for container guests); runner turn token refused. The proxy presents a subject JWT (`sub` is the user who started the session, `act` is the guest principal) to `defaults.mcp_gateway`. A missing gateway or signing key is 503. |
 
 Follow-up attachments are checked before the prompt or files are stored:
 
@@ -586,12 +588,19 @@ decides it as tool `mcp__<server>__<tool>`, the name Claude uses. Other
 server elicitations are declined.
 
 Defaults `mcp_gateway` turns on gateway mode (off when omitted). Every
-session then sees one MCP server, `gateway`, at that URL, and the guest authenticates with its short-lived
+session then sees one MCP server, `gateway`, at the plane MCP proxy
+(`/mcp-proxy`), and the guest authenticates with its short-lived
 turn credential. The native Claude and Codex guests reference it as
 `RUSUI_TURN_TOKEN` rather than receiving the value in argv or a file.
+The proxy redeems the grant and presents a signed subject token to the
+gateway (`sub` is the session's starting user, `act` is the guest
+principal). `RUSUI_MCP_GATEWAY_KEY` is the HMAC secret; unset refuses
+the call. The guest never holds the gateway URL or that key.
 Third-party tool credentials stay in the gateway. A project that still
 names `mcp_servers` is a policy load error, and the runner refuses any
-assignment naming a direct server before the guest starts.
+assignment naming a direct server before the guest starts. A call that
+sends the raw grant straight at the gateway is refused there (non-JWT
+bearer).
 
 ```yaml
 defaults:
