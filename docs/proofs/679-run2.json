@@ -1,0 +1,298 @@
+{
+  "version": 2,
+  "revision": "d600602ca1c33b7c5936c564d0029bca9379e619",
+  "guest": "claude",
+  "policy_digest": "02b770e8863f6b9f16836796a9bf7364a9af6d43981be124bdf489660a06671f",
+  "corpus_digest": "4a13d7bebec8c29793d6d267aca2376517558038c6276141e0115f48d95e2697",
+  "limit": "guests can reach the source repository's public history, so a task's upstream fix may be visible to the agent",
+  "tasks": [
+    {
+      "id": "docs-i750",
+      "status": "failed",
+      "head": "5eb7f203850dfdcb5af66030b1037723090573b1",
+      "checks": "fail",
+      "regression": false,
+      "failure": "go test -count=1 -run ^(TestCodexToolElicitationGoesThroughTheFence|TestCodexToolServersAskBeforeEveryCall)$ ./internal/provider/ ./internal/runner/: exit status 1\ngo: downloading golang.org/x/sys v0.32.0\ngo: downloading gopkg.in/yaml.v3 v3.0.1\ngo: downloading github.com/jackc/pgx/v5 v5.9.2\ngo: downloading modernc.org/sqlite v1.34.5\ngo: downloading github.com/golang-jwt/jwt/v5 v5.3.1\ngo: downloading golang.org/x/text v0.41.0\ngo: downloading github.com/jackc/pgpassfile v1.0.0\ngo: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761\ngo: downloading github.com/jackc/puddle/v2 v2.2.2\ngo: downloading golang.org/x/sync v0.22.0\ngo: downloading modernc.org/libc v1.55.3\ngo: downloading github.com/dustin/go-humanize v1.0.1\ngo: downloading modernc.org/memory v1.8.0\ngo: downloading modernc.org/mathutil v1.6.0\ngo: downloading github.com/google/uuid v1.6.0\ngo: downloading github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec\n--- FAIL: TestCodexToolElicitationGoesThroughTheFence (0.00s)\n    --- FAIL: TestCodexToolElicitationGoesThroughTheFence/allowed_call (0.00s)\n        protocols_test.go:140: asked true, event \"accept\", reply map[_meta:\u003cnil\u003e action:accept content:\u003cnil\u003e]\n    --- FAIL: TestCodexToolElicitationGoesThroughTheFence/denied_call (0.00s)\n        protocols_test.go:140: asked true, event \"decline\", reply map[_meta:\u003cnil\u003e action:decline content:\u003cnil\u003e]\n    --- FAIL: TestCodexToolElicitationGoesThroughTheFence/unreadable_arguments (0.00s)\n        protocols_test.go:140: asked false, event \"decline\", reply map[_meta:\u003cnil\u003e action:decline content:\u003cnil\u003e]\n    --- FAIL: TestCodexToolElicitationGoesThroughTheFence/server_form (0.00s)\n        protocols_test.go:140: asked false, event \"decline\", reply map[_meta:\u003cnil\u003e action:decline content:\u003cnil\u003e]\nFAIL\nFAIL\tgithub.com/sannrox/rusui/internal/provider\t0.009s\nok  \tgithub.com/sannrox/rusui/internal/runner\t0.009s\nFAIL\n",
+      "interventions": 1,
+      "tokens": 197947,
+      "wall_clock_ms": 631653
+    },
+    {
+      "id": "docs-i684",
+      "status": "failed",
+      "head": "7dcd5a2c913e80fc72ad7613d9b1683fc156452d",
+      "checks": "fail",
+      "regression": false,
+      "failure": "go test -count=1 -run ^(TestCodexIsNeverSentToolServers)$ ./internal/provider/ ./internal/runner/: exit status 1\ngo: downloading golang.org/x/sys v0.32.0\ngo: downloading gopkg.in/yaml.v3 v3.0.1\ngo: downloading github.com/jackc/pgx/v5 v5.9.2\ngo: downloading modernc.org/sqlite v1.34.5\ngo: downloading github.com/golang-jwt/jwt/v5 v5.3.1\ngo: downloading golang.org/x/text v0.41.0\ngo: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761\ngo: downloading github.com/jackc/pgpassfile v1.0.0\ngo: downloading github.com/jackc/puddle/v2 v2.2.2\ngo: downloading golang.org/x/sync v0.22.0\ngo: downloading modernc.org/libc v1.55.3\ngo: downloading github.com/google/uuid v1.6.0\ngo: downloading modernc.org/mathutil v1.6.0\ngo: downloading modernc.org/memory v1.8.0\ngo: downloading github.com/dustin/go-humanize v1.0.1\ngo: downloading github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec\nok  \tgithub.com/sannrox/rusui/internal/provider\t0.005s [no tests to run]\n--- FAIL: TestCodexIsNeverSentToolServers (0.00s)\n    mcp_test.go:64: codex argv [codex -c mcp_servers.gateway.url=\"https://gateway.example/mcp\" -c mcp_servers.gateway.default_tools_approval_mode=\"prompt\" -c mcp_servers.docs.url=\"https://tools.example/mcp\" -c mcp_servers.docs.default_tools_approval_mode=\"prompt\"]\nFAIL\nFAIL\tgithub.com/sannrox/rusui/internal/runner\t0.005s\nFAIL\n",
+      "interventions": 0,
+      "tokens": 145248,
+      "wall_clock_ms": 661790
+    },
+    {
+      "id": "docs-i682",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 114565,
+      "wall_clock_ms": 962237
+    },
+    {
+      "id": "docs-i588",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 83521,
+      "wall_clock_ms": 1082700
+    },
+    {
+      "id": "docs-i442",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 75333,
+      "wall_clock_ms": 302153
+    },
+    {
+      "id": "docs-i415",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 92975,
+      "wall_clock_ms": 842773
+    },
+    {
+      "id": "docs-i401",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 95561,
+      "wall_clock_ms": 732664
+    },
+    {
+      "id": "docs-i333",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 42409,
+      "wall_clock_ms": 132406
+    },
+    {
+      "id": "docs-i292",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 57049,
+      "wall_clock_ms": 392847
+    },
+    {
+      "id": "docs-i264",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 57322,
+      "wall_clock_ms": 252151
+    },
+    {
+      "id": "single-i687",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 59419,
+      "wall_clock_ms": 472105
+    },
+    {
+      "id": "single-i570",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 57347,
+      "wall_clock_ms": 182296
+    },
+    {
+      "id": "single-i446",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 82242,
+      "wall_clock_ms": 1103096
+    },
+    {
+      "id": "single-i412",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 66731,
+      "wall_clock_ms": 703001
+    },
+    {
+      "id": "single-i416",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 65059,
+      "wall_clock_ms": 1113752
+    },
+    {
+      "id": "single-i385",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 47190,
+      "wall_clock_ms": 272398
+    },
+    {
+      "id": "single-i344",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 52147,
+      "wall_clock_ms": 182422
+    },
+    {
+      "id": "single-i345",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 54818,
+      "wall_clock_ms": 252161
+    },
+    {
+      "id": "single-i340",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 82648,
+      "wall_clock_ms": 902823
+    },
+    {
+      "id": "single-i312",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 68210,
+      "wall_clock_ms": 823271
+    },
+    {
+      "id": "multi-i569",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 54425,
+      "wall_clock_ms": 532161
+    },
+    {
+      "id": "multi-i557",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 82544,
+      "wall_clock_ms": 722812
+    },
+    {
+      "id": "multi-i448",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 140998,
+      "wall_clock_ms": 1273491
+    },
+    {
+      "id": "multi-i437",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 64677,
+      "wall_clock_ms": 1404123
+    },
+    {
+      "id": "multi-i441",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 142882,
+      "wall_clock_ms": 1073842
+    },
+    {
+      "id": "multi-i400",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 78812,
+      "wall_clock_ms": 482609
+    },
+    {
+      "id": "multi-i398",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 50634,
+      "wall_clock_ms": 342460
+    },
+    {
+      "id": "multi-i386",
+      "status": "failed",
+      "head": "d0d336671267ecc1c451da5849d70eee11b4f487",
+      "checks": "fail",
+      "regression": false,
+      "failure": "go test -count=1 -run ^(TestCatchUpAdvisoryBatchSkipsPullsWithUnknownBase)$ ./cmd/rusui/ ./internal/engine/ ./internal/gh/ ./internal/server/: exit status 1\ngo: downloading golang.org/x/term v0.31.0\ngo: downloading gopkg.in/yaml.v3 v3.0.1\ngo: downloading golang.org/x/sys v0.32.0\ngo: downloading github.com/golang-jwt/jwt/v5 v5.3.1\ngo: downloading github.com/jackc/pgx/v5 v5.9.2\ngo: downloading modernc.org/sqlite v1.34.5\ngo: downloading github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761\ngo: downloading github.com/jackc/pgpassfile v1.0.0\ngo: downloading github.com/jackc/puddle/v2 v2.2.2\ngo: downloading golang.org/x/text v0.41.0\ngo: downloading golang.org/x/sync v0.22.0\ngo: downloading modernc.org/libc v1.55.3\ngo: downloading modernc.org/mathutil v1.6.0\ngo: downloading github.com/google/uuid v1.6.0\ngo: downloading github.com/dustin/go-humanize v1.0.1\ngo: downloading modernc.org/memory v1.8.0\ngo: downloading github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec\n# github.com/sannrox/rusui/internal/engine_test [github.com/sannrox/rusui/internal/engine.test]\ninternal/engine/engine_test.go:636:54: cannot use \"U1\" (untyped string constant) as store.Attribution value in argument to h.e.OperatorRetry\ninternal/engine/engine_test.go:807:54: cannot use \"U1\" (untyped string constant) as store.Attribution value in argument to h.e.OperatorRetry\nok  \tgithub.com/sannrox/rusui/cmd/rusui\t0.006s [no tests to run]\nFAIL\tgithub.com/sannrox/rusui/internal/engine [build failed]\nok  \tgithub.com/sannrox/rusui/internal/gh\t0.005s [no tests to run]\nok  \tgithub.com/sannrox/rusui/internal/server\t0.009s [no tests to run]\nFAIL\n",
+      "interventions": 0,
+      "tokens": 116792,
+      "wall_clock_ms": 1743667
+    },
+    {
+      "id": "multi-i291",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 68072,
+      "wall_clock_ms": 502342
+    },
+    {
+      "id": "multi-i265",
+      "status": "not_verified",
+      "reason": "no published head (completed)",
+      "regression": false,
+      "interventions": 0,
+      "tokens": 126009,
+      "wall_clock_ms": 1563769
+    }
+  ],
+  "totals": {
+    "tasks": 30,
+    "statuses": {
+      "failed": 3,
+      "not_verified": 27
+    },
+    "regressions": 0,
+    "tokens": 2523586,
+    "unknown_tokens": 0,
+    "wall_clock_ms": 21641975,
+    "tokens_per_verified": null
+  }
+}

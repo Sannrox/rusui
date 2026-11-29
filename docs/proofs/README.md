@@ -20,7 +20,7 @@
 | #498 guest-link hosts | [Predeclaration and results](498-guest-link-hosts.md) | Docker Desktop defer, Podman defer |
 | #785 guest-link hosts | [Predeclaration and results](785-guest-link-hosts.md) | Docker Desktop defer, Podman defer; ADR 0062 stands |
 | #603 transform authoring | [Walkthrough and results](603-transform-authoring.md) | Fails the bar: publish needs an ADR amending 0080; file feature issues |
-| #679 historical-task benchmark | [Cohort](679-cohort.md), [policy](679-cohort-policy.yaml), [corpus](../../eval/corpus/679-tasks.json) | Results not yet recorded |
+| #679 historical-task benchmark | [Cohort](679-cohort.md), [policy](679-cohort-policy.yaml), [corpus](../../eval/corpus/679-tasks.json) | [Results](679-cohort-results.md) (narrow); [run 1](679-run1.json), [run 2](679-run2.json) |
 | #698 recovery objective | [Desk research and drill procedure](698-recovery-objective.md) | Proposed objective; drill not yet measured |
 | #700 plane takeover | [Drill procedure and results](700-plane-takeover.md) | Takeover bound 3m40s, measured worst 176s; no acknowledged write lost; four runs |
 
