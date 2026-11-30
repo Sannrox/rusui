@@ -353,6 +353,10 @@ func OneACPTurnWithOutcome(ctx context.Context, c *Client, host ACPHost) (ClaimO
 	if a == nil {
 		return outcome, nil
 	}
+	if err := c.refuseUnderProfile(a); err != nil {
+		_ = c.Fail(a)
+		return outcome, err
+	}
 	dir, tmp, err := WorkspaceFor(a)
 	if err != nil {
 		return outcome, err

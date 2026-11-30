@@ -176,3 +176,20 @@ func TestRunnerOnceExitsNonZeroWhenClaimFails(t *testing.T) {
 		t.Fatalf("claim error did not produce a reason and non-zero exit: %v\n%s", err, out)
 	}
 }
+
+// TestMachineProfileRefusesTheProcessDriver: -driver runs on the host, so a
+// runner on the machine profile refuses it at start (ADR 0094 D6, #855).
+func TestMachineProfileRefusesTheProcessDriver(t *testing.T) {
+	bin := t.TempDir() + "/rusui-runner"
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	// Port 1 is never a plane: a runner that started would fail its hello,
+	// not report the profile.
+	cmd := exec.Command(bin, "-url", "http://127.0.0.1:1", "-repo", "o/r", "-driver", "/bin/true", "-once", "-token", "wsec")
+	cmd.Env = append(os.Environ(), "RUSUI_ISOLATION_PROFILE=machine", "RUSUI_MACHINE_BACKEND=")
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "-driver") || !strings.Contains(string(out), "machine") {
+		t.Fatalf("runner accepted -driver under machine: err=%v\n%s", err, out)
+	}
+}

@@ -520,6 +520,83 @@ func TestGrokHostExecsInContainer(t *testing.T) {
 	}
 }
 
+// TestMachineRunnerRunsOnlyMachineGuests pins ADR 0094 D4/D6 (#855): a
+// runner on the machine profile refuses a process or container turn before
+// the guest host or its backend is touched, and runs a machine turn through
+// the backend.
+func TestMachineRunnerRunsOnlyMachineGuests(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		plane   func(e *engine.Engine, rt *env.FakeRuntime)
+		refused bool
+	}{
+		{"process", func(e *engine.Engine, _ *env.FakeRuntime) { e.Env = env.Process{Root: t.TempDir()} }, true},
+		{"container", func(e *engine.Engine, rt *env.FakeRuntime) {
+			e.Container = env.Container{RT: rt, Image: "rusui-guest:test"}
+		}, true},
+		{"machine", func(e *engine.Engine, rt *env.FakeRuntime) {
+			e.Container = env.Machine{Container: env.Container{RT: rt, Image: "rusui-guest:test"}}
+		}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e, st, hs := setup(t)
+			planeRT := &env.FakeRuntime{}
+			planeRT.StdioHook = func(handle string, argv, env []string) (io.WriteCloser, io.ReadCloser, func(), error) {
+				if argv[0] == "sh" || argv[0] == "rm" {
+					return fakeGuestHomeCommand(t, argv)
+				}
+				return startFakeACPStdio(t)
+			}
+			tc.plane(e, planeRT)
+			// A refused turn must not reach the runner's backend at all.
+			backend := planeRT
+			if tc.refused {
+				backend = &env.FakeRuntime{}
+			}
+			cli := &runner.Client{Base: hs.URL, Bootstrap: "wsec", Repo: "example/test-repo", Name: "local", Exec: backend, Profile: env.KindMachine}
+			hosted := false
+			host := func(a *runner.Assignment, dir string) (*acp.Client, func(), error) {
+				hosted = true
+				return runner.GuestHost(cli)(a, dir)
+			}
+			done := make(chan struct{})
+			defer close(done)
+			go allowPendingApprovals(t, hs.URL, done)
+			err := runner.OneACPTurn(context.Background(), cli, host)
+			var state string
+			if qerr := st.DB.QueryRow(`SELECT state FROM turns ORDER BY id DESC LIMIT 1`).Scan(&state); qerr != nil {
+				t.Fatal(qerr)
+			}
+			if !tc.refused {
+				if err != nil || state != "completed" || len(planeRT.Stdio) == 0 {
+					t.Fatalf("machine turn: err=%v state=%s stdio=%d", err, state, len(planeRT.Stdio))
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), "machine") {
+				t.Fatalf("refusal reason missing: %v", err)
+			}
+			if hosted || len(backend.Stdio) != 0 || len(backend.Links) != 0 || len(backend.Execs) != 0 {
+				t.Fatalf("refused turn reached the host or backend: hosted=%v stdio=%d links=%d execs=%d", hosted, len(backend.Stdio), len(backend.Links), len(backend.Execs))
+			}
+			if state == "leased" {
+				t.Fatal("refused turn kept its lease")
+			}
+		})
+	}
+}
+
+// TestMachineRunnerRefusesTheProcessDriver: the process driver always runs
+// on the host, so a machine runner claims nothing for it (#855).
+func TestMachineRunnerRefusesTheProcessDriver(t *testing.T) {
+	_, _, hs := setup(t)
+	cli := &runner.Client{Base: hs.URL, Bootstrap: "wsec", Repo: "example/test-repo", Name: "local", Profile: env.KindMachine}
+	outcome, err := runner.OneTurnWithOutcome(context.Background(), cli, []string{"/bin/false"})
+	if err == nil || outcome.Assignment != nil {
+		t.Fatalf("process driver ran under machine: assignment=%v err=%v", outcome.Assignment, err)
+	}
+}
+
 func TestClaudeGuestExecsAdapterInContainer(t *testing.T) {
 	e, st, hs := setup(t, func(s *server.Server) { s.Guest = acp.GuestClaude })
 	rt := &env.FakeRuntime{}
