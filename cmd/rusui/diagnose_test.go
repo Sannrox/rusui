@@ -35,7 +35,7 @@ func TestDiagnoseMainExitCodes(t *testing.T) {
 	if strings.Contains(out, "RUSUI_WORKER_SECRET") && strings.Contains(out, os.Getenv("RUSUI_WORKER_SECRET")) && os.Getenv("RUSUI_WORKER_SECRET") != "" {
 		t.Fatal("secret leaked")
 	}
-	if code == 0 || !strings.Contains(out, `"name": "model_upstream"`) || !strings.Contains(out, "xAI upstream needs a model key") {
+	if code == 0 || !strings.Contains(out, `"name": "model_upstream"`) || !strings.Contains(out, "xAI upstream needs RUSUI_MODEL_UPSTREAM") {
 		t.Fatalf("missing model configuration was not reported: code=%d\n%s", code, out)
 	}
 	buf.Reset()
@@ -45,6 +45,15 @@ func TestDiagnoseMainExitCodes(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "misconfigured") {
 		t.Fatalf("missing %s", buf.String())
+	}
+}
+
+func TestModelUpstreamKeyAloneIsMisconfigured(t *testing.T) {
+	check := checkModelUpstream(func(key string) string {
+		return map[string]string{"XAI_API_KEY": "provider-key-must-not-admit"}[key]
+	})
+	if check.Status != "misconfigured" || !strings.Contains(check.Detail, "RUSUI_MODEL_UPSTREAM") {
+		t.Fatalf("key-only origin admitted: %+v", check)
 	}
 }
 

@@ -289,24 +289,19 @@ func TestNeedsYouHonoursProcessEnvironment(t *testing.T) {
 	}
 }
 
-func TestNeedsYouAcceptsEveryDocumentedModelCredential(t *testing.T) {
-	for _, key := range modelCredentialKeys {
-		t.Run(key, func(t *testing.T) {
-			dir := t.TempDir()
-			getenv := func(k string) string {
-				if k == key {
-					return "secret"
-				}
-				return ""
-			}
-			steps, err := Apply(Options{StateDir: dir, Getenv: getenv})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, ok := actions(steps)["model access"]; ok {
-				t.Fatalf("model access reported although %s exported", key)
-			}
-		})
+func TestNeedsYouRequiresUpstreamEvenWithModelCredential(t *testing.T) {
+	getenv := func(k string) string {
+		if k == "OPENAI_API_KEY" {
+			return "secret"
+		}
+		return ""
+	}
+	steps, err := Apply(Options{StateDir: t.TempDir(), Getenv: getenv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := actions(steps)["model access"]; got != NeedsYou {
+		t.Fatalf("key-only setup admitted without RUSUI_MODEL_UPSTREAM: %v", got)
 	}
 }
 

@@ -61,7 +61,7 @@ func TestModelProxySwapsTurnToken(t *testing.T) {
 	}
 }
 
-func TestModelProxyRejectsBadTokenAndMissingKey(t *testing.T) {
+func TestModelProxyRejectsBadTokenAndMissingUpstream(t *testing.T) {
 	t.Parallel()
 	e, _, tok := leasedTurn(t)
 	origin, _ := url.Parse("http://127.0.0.1:1")
@@ -77,7 +77,8 @@ func TestModelProxyRejectsBadTokenAndMissingKey(t *testing.T) {
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("code %d", resp.StatusCode)
 	}
-	hs2 := httptest.NewServer((&Server{Eng: e}).Handler())
+	// A provider key alone does not reach a provider default.
+	hs2 := httptest.NewServer((&Server{Eng: e, ModelKey: "k"}).Handler())
 	t.Cleanup(hs2.Close)
 	req, _ = http.NewRequest("POST", hs2.URL+"/model-proxy/v1/x", strings.NewReader(`{}`))
 	req.Header.Set("Authorization", "Bearer "+tok)
@@ -88,6 +89,40 @@ func TestModelProxyRejectsBadTokenAndMissingKey(t *testing.T) {
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("code %d", resp.StatusCode)
+	}
+}
+
+func TestModelProxyRefusingGatewayDoesNotComplete(t *testing.T) {
+	t.Parallel()
+	var sawAuth string
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sawAuth = r.Header.Get("Authorization")
+		http.Error(w, "denied", http.StatusForbidden)
+	}))
+	t.Cleanup(up.Close)
+	origin, err := url.Parse(up.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _, tok := leasedTurn(t)
+	hs := httptest.NewServer((&Server{Eng: e, ModelKey: "gateway-key", ModelOrigin: origin}).Handler())
+	t.Cleanup(hs.Close)
+	req, err := http.NewRequest("POST", hs.URL+"/model-proxy/v1/chat/completions", strings.NewReader(`{"messages":[{"role":"user","content":"ping"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+tok)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("gateway refusal became %d %s", resp.StatusCode, body)
+	}
+	if sawAuth != "Bearer gateway-key" {
+		t.Fatalf("upstream auth %q", sawAuth)
 	}
 }
 

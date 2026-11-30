@@ -115,30 +115,11 @@ func checkModelUpstream(getenv func(string) string) ops.Check {
 		return check
 	}
 
-	origin := model.Origin
-	if origin == nil && model.Key == "" {
+	origin, detail, ok := modelProbeOrigin(model)
+	if !ok {
 		check.Status = ops.StatusMisconfigured
-		check.Detail = provider + " upstream needs a model key or RUSUI_MODEL_UPSTREAM"
+		check.Detail = detail
 		return check
-	}
-	if origin == nil {
-		// Keep these provider defaults aligned with the plane model proxy.
-		defaultOrigin := map[string]string{
-			server.ProviderXAI:       "https://api.x.ai",
-			server.ProviderAnthropic: "https://api.anthropic.com",
-			server.ProviderOpenAI:    "https://api.openai.com",
-		}[model.Provider]
-		if defaultOrigin == "" {
-			check.Status = ops.StatusMisconfigured
-			check.Detail = "model provider has no upstream"
-			return check
-		}
-		origin, err = url.Parse(defaultOrigin)
-		if err != nil {
-			check.Status = ops.StatusMisconfigured
-			check.Detail = "model provider has no upstream"
-			return check
-		}
 	}
 
 	endpoint := *origin
@@ -315,25 +296,10 @@ func checkModelGuest(getenv func(string) string) ops.Check {
 
 func modelProbeOrigin(model server.ModelConfig) (*url.URL, string, bool) {
 	provider := modelProviderName(model.Provider)
-	if model.Origin == nil && model.Key == "" {
-		return nil, provider + " upstream needs a model key or RUSUI_MODEL_UPSTREAM", false
+	if model.Origin == nil {
+		return nil, provider + " upstream needs RUSUI_MODEL_UPSTREAM", false
 	}
-	if model.Origin != nil {
-		return model.Origin, "", true
-	}
-	defaultOrigin := map[string]string{
-		server.ProviderXAI:       "https://api.x.ai",
-		server.ProviderAnthropic: "https://api.anthropic.com",
-		server.ProviderOpenAI:    "https://api.openai.com",
-	}[model.Provider]
-	if defaultOrigin == "" {
-		return nil, "model provider has no upstream", false
-	}
-	origin, err := url.Parse(defaultOrigin)
-	if err != nil {
-		return nil, "model provider has no upstream", false
-	}
-	return origin, "", true
+	return model.Origin, "", true
 }
 
 func modelProbeClient() *http.Client {

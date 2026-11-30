@@ -172,7 +172,7 @@ A project script stored next to `policy.yaml` at `hooks/<slug>/pre-clone` and `h
 _Avoid_: services file from another product, operator token in hook env
 
 **Plane proxy**:
-Git smart-HTTP, model egress, and MCP gateway calls on the plane, which redeem a grant for the real token or a signed subject token. GitHub REST stays plane-internal. The guest may reach only these endpoints under egress `trusted`. HTTPS to `rusui.plane`; plane CA at `/usr/local/share/ca-certificates/rusui-plane.crt`. Snapshot prepare uses a read-only grant on the same git proxy. A disconnected or local-inference session profile is not selected ([ADR 0042](docs/decisions/0042-disconnected-execution-deferred.md)).
+Git smart-HTTP, model egress, and MCP gateway calls on the plane, which redeem a grant for the real token or a signed subject token. Model calls leave only through `RUSUI_MODEL_UPSTREAM`; a missing origin, a stopped gateway, or a denied admission refuses and does not fall through to a provider default. GitHub REST stays plane-internal. The guest may reach only these endpoints under egress `trusted`. HTTPS to `rusui.plane`; plane CA at `/usr/local/share/ca-certificates/rusui-plane.crt`. Snapshot prepare uses a read-only grant on the same git proxy. A disconnected or local-inference session profile is not selected ([ADR 0042](docs/decisions/0042-disconnected-execution-deferred.md)).
 _Avoid_: runner-side proxy, `api.github.com` from the guest, PAT on the runner disk, HTTP to the proxies from a container guest, offline session kind
 
 **Source**:

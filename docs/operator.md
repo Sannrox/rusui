@@ -207,8 +207,9 @@ with `--pull --no-cache`. Setup records the tag as `RUSUI_GUEST_IMAGE`
 and gives the starter `default` project a policy guest default of
 `shikigami`. The policy registry records its argv, probe, and pin; setup
 does not add `RUSUI_GUEST`. The plane selects OpenAI model credentials from
-that shared project default; set `OPENAI_API_KEY` (or `RUSUI_OPENAI_API_KEY`)
-and optionally `RUSUI_MODEL_UPSTREAM` and `RUSUI_GUEST_MODEL`. Diagnose probes
+that shared project default; set `RUSUI_MODEL_UPSTREAM` to the admitting
+gateway or CLI proxy, `OPENAI_API_KEY` (or `RUSUI_OPENAI_API_KEY`) when
+the gateway needs a client key, and optionally `RUSUI_GUEST_MODEL`. Diagnose probes
 the default guest binary and its selected model. Existing policy and guest
 choices are kept. A preserved legacy policy without explicit project guest
 defaults or `RUSUI_GUEST` keeps the previous Claude fallback for the reference
@@ -217,8 +218,9 @@ image.
 (`-rotate-tls` replaces TLS only) and never prints secret values.
 
 Lines marked `needs-you` are inputs only you can supply: the GitHub token
-and model access (a key, or `RUSUI_MODEL_UPSTREAM` for a CLI proxy you
-logged in to), plus a guest image when no container runtime is installed.
+and model access (`RUSUI_MODEL_UPSTREAM` for the admitting gateway or CLI
+proxy you logged in to; a provider key alone does not admit), plus a guest
+image when no container runtime is installed.
 Put them in `rusui.env`, then rerun `rusui setup apply`; it starts or updates
 the user service and checks readiness. Linux setup enables account-wide user
 lingering so the service starts at boot and continues after logout. See
