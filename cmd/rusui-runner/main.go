@@ -82,7 +82,19 @@ func main() {
 		hc.Timeout = 30 * time.Second
 		c.HTTP = hc
 	}
-	if rt, err := env.LookRuntime(); err == nil {
+	profile, err := env.Profile(os.Getenv)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if profile == env.KindMachine {
+		// No fallback: without the backend a guest turn has no exec and fails.
+		if b, err := env.LookMachineBackend(os.Getenv(env.MachineBackendEnv)); err != nil {
+			fmt.Fprintf(os.Stderr, "runner: isolation profile machine: %v; guest turns are refused\n", err)
+		} else {
+			c.Exec = b
+		}
+	} else if rt, err := env.LookRuntime(); err == nil {
 		if x, ok := rt.(env.StdioExecutor); ok {
 			c.Exec = x
 		}

@@ -75,7 +75,13 @@ type Engine struct {
 	OwnerTTL     time.Duration
 	ExecDeadline time.Duration
 	Env          env.Driver
-	Container    env.Driver
+	// Container is the guest driver of the runner's isolation profile:
+	// env.Container, or env.Machine for the machine profile (ADR 0094).
+	Container env.Driver
+	// GuestRefusal, when set, is why the configured isolation profile is
+	// unavailable. Every session environment is refused with it; the
+	// runner never falls back to a weaker profile (ADR 0094 D4).
+	GuestRefusal string
 	// ConformanceKey signs and verifies generic ACP guest receipts
 	// (ADR 0082). Without it no generic ACP guest is admitted.
 	ConformanceKey []byte

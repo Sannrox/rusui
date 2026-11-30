@@ -41,7 +41,7 @@ type Client struct {
 	nextRepo int
 }
 
-// StdioExec runs a command inside a container handle with ACP stdio.
+// StdioExec runs a command inside a container or machine handle with ACP stdio.
 type StdioExec interface {
 	ExecStdio(handle string, argv, env []string) (stdin io.WriteCloser, stdout io.ReadCloser, stop func(), err error)
 }
@@ -455,6 +455,12 @@ func (c *Client) Fail(a *Assignment) error {
 	})
 }
 
+// inGuest reports whether the turn runs in an isolated guest reached only
+// over exec, a container or a machine (ADR 0094), never on a host path.
+func (a *Assignment) inGuest() bool {
+	return rusuienv.GuestKind(a.Driver) && a.Handle != ""
+}
+
 func (a *Assignment) guestToken() string {
 	if a == nil {
 		return ""
@@ -564,7 +570,7 @@ func DriverEnv(a *Assignment, home, path string) []string {
 		env = append(env, "RUSUI_COMMIT_TRAILERS="+strings.Join(a.CommitTrailers, "\n"))
 		git = append(git, [2]string{"core.hooksPath", a.CommitHooksDir})
 	}
-	if a.Driver == "container" && a.Handle != "" {
+	if a.inGuest() {
 		// The tree is copied in with another owner; trust only the
 		// workspace so agents need no safe.directory workaround.
 		git = append(git, [2]string{"safe.directory", rusuienv.WorkspaceDir})

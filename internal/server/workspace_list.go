@@ -77,6 +77,9 @@ func (s *Server) listWorkspaceFiles(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listWorkspace(envRow *store.Environment, rel string) ([]string, error) {
+	if machineRefused(envRow) {
+		return nil, errMachineProfile
+	}
 	switch envRow.Driver {
 	case env.KindContainer:
 		c, ok := s.Eng.Container.(env.Container)
@@ -100,6 +103,9 @@ func (s *Server) listWorkspace(envRow *store.Environment, rel string) ([]string,
 }
 
 func (s *Server) readWorkspace(envRow *store.Environment, rel string) ([]byte, error) {
+	if machineRefused(envRow) {
+		return nil, errMachineProfile
+	}
 	var rd env.WorkspaceReader
 	if envRow.Driver == env.KindContainer {
 		c, ok := s.Eng.Container.(env.Container)
@@ -119,6 +125,8 @@ func (s *Server) readWorkspace(envRow *store.Environment, rel string) ([]byte, e
 
 func listWorkspaceStatus(err error) (string, int) {
 	switch {
+	case errors.Is(err, errMachineProfile):
+		return err.Error(), http.StatusConflict
 	case errors.Is(err, env.ErrWorkspaceReplaced):
 		return env.FileRootReplaced, http.StatusConflict
 	case errors.Is(err, env.ErrWorkspacePath):

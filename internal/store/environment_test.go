@@ -92,7 +92,7 @@ func TestIdleSleepReservationRechecksRecentActivity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidates, err := ListIdleContainerEnvironments(s, now, ttl, idle)
+	candidates, err := ListIdleGuestEnvironments(s, now, ttl, idle)
 	if err != nil || len(candidates) != 1 {
 		t.Fatalf("idle candidates %+v err=%v", candidates, err)
 	}
@@ -135,7 +135,7 @@ VALUES (?, 'run', 'example/test-repo', 1, 'issue', 'open', ?) RETURNING id`, env
 	if err != nil || !sess.Pinned {
 		t.Fatalf("session pin %+v err=%v", sess, err)
 	}
-	candidates, err := ListIdleContainerEnvironments(s, now, ttl, idle)
+	candidates, err := ListIdleGuestEnvironments(s, now, ttl, idle)
 	if err != nil || len(candidates) != 0 {
 		t.Fatalf("pinned idle candidates %+v err=%v", candidates, err)
 	}
@@ -178,7 +178,7 @@ func TestIdleSleepListsPastTTL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidates, err := ListIdleContainerEnvironments(s, now, ttl, idle)
+	candidates, err := ListIdleGuestEnvironments(s, now, ttl, idle)
 	if err != nil || len(candidates) != 1 || candidates[0].ID != envID {
 		t.Fatalf("past-ttl idle candidates %+v err=%v", candidates, err)
 	}

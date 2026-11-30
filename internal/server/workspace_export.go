@@ -70,6 +70,8 @@ func (s *Server) workspaceExportSource(sess *store.Session) (string, func(), err
 	switch envRow.Driver {
 	case env.KindContainer:
 		return s.captureContainerWorkspace(sess.ID, envRow)
+	case env.KindMachine:
+		return "", nil, errMachineProfile
 	case "", env.KindProcess:
 		if _, err := os.Stat(envRow.Handle); err != nil {
 			return "", nil, fmt.Errorf("environment missing")
@@ -113,6 +115,9 @@ func (s *Server) captureContainerWorkspace(sessionID int64, envRow *store.Enviro
 
 func workspaceExportStatus(err error) (string, int) {
 	msg := err.Error()
+	if errors.Is(err, errMachineProfile) {
+		return msg, http.StatusConflict
+	}
 	switch msg {
 	case "session archived", "environment missing":
 		return msg, http.StatusConflict

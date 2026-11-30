@@ -10,7 +10,7 @@ import (
 	"github.com/sannrox/rusui/internal/env"
 )
 
-// startTurnLink opens the guest link of a container turn (ADR 0047): the
+// startTurnLink opens the guest link of a container or machine turn (ADR 0047): the
 // guest has no network, and its plane URLs reach the plane listener the
 // runner itself uses. An implement turn that talks to GitHub itself (ADR
 // 0015) also reaches GitHub, and a custom egress class adds its listed
@@ -18,12 +18,12 @@ import (
 // does, so a lost link fails the turn instead of waiting for its deadline.
 func startTurnLink(ctx context.Context, c *Client, a *Assignment) (context.Context, func(), error) {
 	noop := func() {}
-	if a.Driver != "container" || a.Handle == "" {
+	if !a.inGuest() {
 		return ctx, noop, nil
 	}
 	x, ok := c.Exec.(env.StdioExecutor)
 	if !ok {
-		return ctx, noop, fmt.Errorf("guest link: container exec required")
+		return ctx, noop, fmt.Errorf("guest link: guest exec required")
 	}
 	planeDial, err := hostPort(c.Base)
 	if err != nil {
@@ -66,9 +66,9 @@ func startTurnLink(ctx context.Context, c *Client, a *Assignment) (context.Conte
 }
 
 // proxiedEgress reports whether the turn's guest link serves the egress
-// proxy: class full, container guests only (ADR 0093).
+// proxy: class full, container and machine guests only (ADR 0093).
 func (a *Assignment) proxiedEgress() bool {
-	return a.Egress == "full" && a.Driver == "container" && a.Handle != ""
+	return a.Egress == "full" && a.inGuest()
 }
 
 func hostPort(raw string) (string, error) {

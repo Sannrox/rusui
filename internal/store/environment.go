@@ -10,13 +10,15 @@ import (
 var ErrEnvironmentUnavailable = errors.New("environment is not ready")
 var ErrEnvironmentBusy = errors.New("environment is busy")
 
-func ListIdleContainerEnvironments(s *Store, now time.Time, ttl, idle time.Duration) ([]Environment, error) {
+// ListIdleGuestEnvironments lists ready container and machine
+// environments idle past the sleep threshold. Process workspaces never sleep.
+func ListIdleGuestEnvironments(s *Store, now time.Time, ttl, idle time.Duration) ([]Environment, error) {
 	if idle <= 0 || ttl <= idle {
 		return nil, nil
 	}
 	cutoff := now.Add(ttl - idle).UTC().Format(time.RFC3339Nano)
 	rows, err := s.DB.Query(`SELECT id, name, driver, state, handle, source_hash, expires_at, slept_at, cpu_millis, memory_bytes, created_at, pinned
-FROM environments WHERE name!=? AND driver='container' AND state=? AND COALESCE(pinned, 0)=0 AND expires_at IS NOT NULL AND expires_at<=? ORDER BY id`,
+FROM environments WHERE name!=? AND driver IN ('container', 'machine') AND state=? AND COALESCE(pinned, 0)=0 AND expires_at IS NOT NULL AND expires_at<=? ORDER BY id`,
 		LocalEnvironmentName, EnvReady, cutoff)
 	if err != nil {
 		return nil, err

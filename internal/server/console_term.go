@@ -406,6 +406,9 @@ func (s *Server) stopTerm(envID int64) {
 func (s *Server) openShell(envRow *store.Environment) (io.WriteCloser, io.ReadCloser, func(), error) {
 	argv := []string{"/bin/sh"}
 	clean := []string{"TERM=xterm", "HOME=/workspace", "PATH=/usr/bin:/bin"}
+	if machineRefused(envRow) {
+		return nil, nil, nil, errMachineProfile
+	}
 	if envRow.Driver == env.KindContainer {
 		c, ok := s.Eng.Container.(env.Container)
 		if !ok || c.RT == nil {

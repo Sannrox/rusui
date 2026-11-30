@@ -58,6 +58,9 @@ func (s *Server) writeWorkspaceUpload(r *http.Request, rel string) error {
 	if err != nil {
 		return fmt.Errorf("environment missing")
 	}
+	if machineRefused(envRow) {
+		return errMachineProfile
+	}
 	if envRow.Handle == "" || envRow.State != store.EnvReady {
 		return fmt.Errorf("environment not ready")
 	}
@@ -103,6 +106,9 @@ func statusForUpload(err error) int {
 	}
 	if errors.Is(err, errNotFound) {
 		return http.StatusNotFound
+	}
+	if errors.Is(err, errMachineProfile) {
+		return http.StatusConflict
 	}
 	msg := err.Error()
 	switch {

@@ -52,7 +52,7 @@ func PrepareResult(x StdioExec, a *Assignment) (func(), error) {
 	if a.ItemKind != "run" {
 		return func() {}, nil
 	}
-	if a.Driver == "container" && a.Handle != "" {
+	if a.inGuest() {
 		a.ResultPath = GuestResultPath
 		// The container outlives the turn; drop an earlier turn's result.
 		_, _ = guestOutput(x, a, "", "rm", "-f", GuestResultPath)
@@ -70,7 +70,7 @@ func clearResult(x StdioExec, a *Assignment, cwd string) error {
 	if a.ResultPath == "" {
 		return nil
 	}
-	if a.Driver == "container" && a.Handle != "" {
+	if a.inGuest() {
 		_, err := guestOutput(x, a, cwd, "rm", "-f", a.ResultPath)
 		return err
 	}
@@ -103,7 +103,7 @@ func collectResult(x StdioExec, a *Assignment, cwd, sourceHash string) *engine.T
 		return nil
 	}
 	git := []string{"git"}
-	if a.Driver == "container" && a.Handle != "" {
+	if a.inGuest() {
 		// Same ownership mismatch as the guest's own git (DriverEnv).
 		git = append(git, "-c", "safe.directory="+rusuienv.WorkspaceDir)
 	}
@@ -144,7 +144,7 @@ func branchHeads(out []byte) []string {
 // guestOutput runs argv where the guest runs: inside its container (in the
 // workspace), or on the host in dir.
 func guestOutput(x StdioExec, a *Assignment, dir string, argv ...string) ([]byte, error) {
-	if a.Driver == "container" && a.Handle != "" {
+	if a.inGuest() {
 		if x == nil {
 			return nil, os.ErrInvalid
 		}

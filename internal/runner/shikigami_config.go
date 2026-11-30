@@ -41,7 +41,7 @@ allow_hosts = [%s]
 mode = "workspace_exec"
 `, strconv.Quote(base), strconv.Quote(model), strconv.Quote(origin.Hostname()))
 	path := filepath.Join(home, "guest.toml")
-	if a.Driver == "container" && a.Handle != "" {
+	if a.inGuest() {
 		out, err := guestOutput(x, a, "", "sh", "-c", `umask 077; printf '%s' "$2" | base64 -d > "$1" && printf configured`, "rusui-shikigami-config", path, base64.StdEncoding.EncodeToString([]byte(config)))
 		if err != nil || string(out) != "configured" {
 			return nil, fmt.Errorf("shikigami: configuration write unconfirmed")

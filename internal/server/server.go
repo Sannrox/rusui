@@ -706,7 +706,7 @@ func (s *Server) claim(w http.ResponseWriter, r *http.Request) {
 			if envRow, err := store.GetEnvironment(s.Eng.Store, sess.EnvironmentID); err == nil {
 				out["driver"] = envRow.Driver
 				out["handle"] = envRow.Handle
-				if envRow.Handle != "" && envRow.Driver != "container" {
+				if envRow.Handle != "" && !env.GuestKind(envRow.Driver) {
 					out["workspace"] = envRow.Handle
 				}
 				out["model_base_url"] = modelBaseURL(r, envRow.Driver)

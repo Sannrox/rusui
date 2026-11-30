@@ -187,9 +187,9 @@ func GuestHost(c *Client) ACPHost {
 				return nil, nil, err
 			}
 		}
-		if a.Driver == "container" && a.Handle != "" {
+		if a.inGuest() {
 			if c.Exec == nil {
-				return nil, nil, fmt.Errorf("container exec required")
+				return nil, nil, fmt.Errorf("guest exec required")
 			}
 			stdin, stdout, stop, err := c.Exec.ExecStdio(a.Handle, argv, env)
 			if err != nil {
@@ -323,7 +323,7 @@ func permissionGate(a *Assignment) acp.PermissionGate {
 }
 
 func WorkspaceFor(a *Assignment) (dir string, tmp bool, err error) {
-	if a.Driver == "container" && a.Handle != "" && a.Workspace == "" {
+	if a.inGuest() && a.Workspace == "" {
 		return "", false, nil
 	}
 	if a.Workspace != "" {
@@ -409,7 +409,7 @@ func OneACPTurnWithOutcome(ctx context.Context, c *Client, host ACPHost) (ClaimO
 	}
 	defer stop()
 	cwd := dir
-	if cwd == "" && a.Driver == "container" && a.Handle != "" {
+	if cwd == "" && a.inGuest() {
 		cwd = env.WorkspaceDir // the guest runs in the container, not on the host
 	}
 	art, steerIDs, err := hostACP(runCtx, a, ac, cwd, steers, c.Exec)

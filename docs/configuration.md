@@ -157,9 +157,11 @@ reported and exits successfully.
 | `RUSUI_SLACK_USERS` | for inbound Slack | Empty allowlist → 403 |
 | `RUSUI_SLACK_BOT_TOKEN` | optional outbound | Exception and run-session `chat.postMessage` |
 | `RUSUI_SLACK_CHANNEL` | optional outbound | Exception and run-session channel |
-| `RUSUI_TLS_CERT` / `RUSUI_TLS_KEY` | container guests | Plane TLS identity. Unset disables the container driver. |
-| `RUSUI_PLANE_CA` | container guests | CA file mounted at `/usr/local/share/ca-certificates/rusui-plane.crt`. |
-| `RUSUI_GUEST_IMAGE` | container guests | Guest image identity. Empty fails closed. |
+| `RUSUI_TLS_CERT` / `RUSUI_TLS_KEY` | container and machine guests | Plane TLS identity. Unset disables the container driver; on the machine profile it refuses every session. |
+| `RUSUI_PLANE_CA` | container and machine guests | CA file mounted at `/usr/local/share/ca-certificates/rusui-plane.crt` in a container, and passed to the machine backend's `create`. |
+| `RUSUI_GUEST_IMAGE` | container and machine guests | Guest image identity. Empty fails closed. |
+| `RUSUI_ISOLATION_PROFILE` | no | `container` (default) or `machine` ([ADR 0094](decisions/0094-guest-kernel-isolation-profile.md)). Read by `rusui` and `rusui-runner`; any other value exits. `machine` runs each environment in its own virtual machine through `RUSUI_MACHINE_BACKEND` and never falls back to `container` or `process`. Change it only by the ADR 0094 D6 procedure: drain, expire every environment, restart. |
+| `RUSUI_MACHINE_BACKEND` | with `machine` | Path of the operator backend program ([Machine backend](#machine-backend)). Unset, missing, or not executable: the runner logs why, configures no guest driver, and refuses every session with that reason in its setup output. |
 | `XAI_API_KEY` or `RUSUI_XAI_API_KEY` | model proxy (Grok) | Plane secret; never copied into the guest. |
 | `RUSUI_ANTHROPIC_API_KEY` or `ANTHROPIC_API_KEY` | model proxy (Claude Code) | Plane secret, sent upstream as `x-api-key`; never copied into the guest. |
 | `RUSUI_GUEST` | no | `grok` (legacy default), `claude`, `codex`, or `shikigami` ([ADR 0025](decisions/0025-provider-boundary.md), [ADR 0060](decisions/0060-shikigami-acp-guest-pin.md)). `shikigami` runs ACP with a per-session state store outside the workspace; the binary must be on `PATH`. |
@@ -178,6 +180,22 @@ reported and exits successfully.
 | `RUSUI_SESSION_URL` | no | Template that makes the `Rusui-Session` trailer a link: an absolute `https` URL with exactly one `{session}` in its path, replaced by the session id, for example `https://<plane origin>/console/sessions/{session}`. Userinfo, a query or a fragment fail startup. Unset, the trailer is the session id. Attribution only; the URL grants no access. |
 | `SUMIKA_SOCK` | local interactive profile | Optional same-user Unix socket path; otherwise Sumika's per-user default path is used. |
 | `RUSUI_PREVIEW_BASE` | no | Absolute preview origin, e.g. `http://127.0.0.1:8090`. Must be a different loopback origin from `-addr` ([ADR 0012](decisions/0012-operator-access.md) D5). Unset: mint refuses. When set, `rusui` serves `PreviewHandler` on that host:port beside the plane; it is never mounted on the plane mux. |
+
+### Machine backend
+
+On the `machine` profile, `rusui` and `rusui-runner` run `RUSUI_MACHINE_BACKEND` once per operation, by argv and never through a shell ([ADR 0094](decisions/0094-guest-kernel-isolation-profile.md) D2). rusui ships no backend.
+
+| Invocation | Input | Must |
+| --- | --- | --- |
+| `create` | spec JSON on stdin: `name`, `image`, `cpu_millis`, `memory_bytes`, `ca_file`, `hosts` (`[{"name","address"}]`) | Boot a machine with no network device, the CA mounted, and the host names resolved; print the handle. A second `create` of a name prints the same handle. |
+| `stop HANDLE` | | Stop the machine, keep its disk. A stopped machine succeeds. |
+| `start HANDLE` | | Boot the same machine and disk. |
+| `remove HANDLE` | | Delete the machine and disk. A missing machine succeeds. |
+| `exec HANDLE ARGV...` | guest stdin | Run `ARGV` in the guest with stdin and stdout attached; exit with its status. Each guest environment value `NAME=V` arrives as `RUSUI_GUEST_ENV_NAME=V` in the backend's environment, never on argv. |
+
+`stop`, `start`, and `remove` exit 3 for a handle this backend did not issue; rusui reports that as a handle mismatch. Every operation except `exec` is killed after five minutes. The backend's stderr, and the guest command's under `exec`, go to the runner log; `exec`'s stdout is the guest stream. The guest image needs `/bin/sh` and `tar`.
+
+On a `machine` environment the workspace list, file read, export, upload, diff, preview, port-forward, and terminal surfaces answer `409 not available on the machine isolation profile`.
 
 ### Model upstream
 
