@@ -470,12 +470,14 @@ func TestACPTurnUsesProvisionedWorkspace(t *testing.T) {
 	}
 }
 
-func TestWorkspaceForContainerHasNoHostCwd(t *testing.T) {
-	dir, tmp, err := runner.WorkspaceFor(&runner.Assignment{Driver: "container", Handle: "ctr-1"})
-	if err != nil || tmp || dir != "" {
-		t.Fatalf("%q tmp=%v %v", dir, tmp, err)
+func TestWorkspaceForGuestHasNoHostCwd(t *testing.T) {
+	for _, driver := range []string{"container", "machine"} {
+		dir, tmp, err := runner.WorkspaceFor(&runner.Assignment{Driver: driver, Handle: "guest-1"})
+		if err != nil || tmp || dir != "" {
+			t.Fatalf("%s: %q tmp=%v %v", driver, dir, tmp, err)
+		}
 	}
-	dir, tmp, err = runner.WorkspaceFor(&runner.Assignment{Workspace: "/ws"})
+	dir, tmp, err := runner.WorkspaceFor(&runner.Assignment{Workspace: "/ws"})
 	if err != nil || tmp || dir != "/ws" {
 		t.Fatalf("%q tmp=%v %v", dir, tmp, err)
 	}

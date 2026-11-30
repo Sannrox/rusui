@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/sannrox/rusui/internal/acp"
+	"github.com/sannrox/rusui/internal/env"
 	"github.com/sannrox/rusui/internal/policy"
 	"github.com/sannrox/rusui/internal/store"
 )
@@ -21,11 +22,11 @@ var ErrInvalidGuestModel = errors.New("RUSUI_GUEST_MODEL is invalid")
 
 func modelBaseURL(r *http.Request, driver string) string {
 	scheme := "http"
-	if r.TLS != nil || driver == "container" {
+	if r.TLS != nil || env.GuestKind(driver) {
 		scheme = "https"
 	}
 	u := &url.URL{Scheme: scheme, Host: r.Host, Path: "/model-proxy"}
-	if driver == "container" {
+	if env.GuestKind(driver) {
 		host, port, err := net.SplitHostPort(u.Host)
 		_ = host
 		if err != nil {

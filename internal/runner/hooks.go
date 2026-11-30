@@ -48,7 +48,7 @@ func PrepareCommitHooks(x StdioExec, a *Assignment) (func(), error) {
 	if len(a.CommitTrailers) == 0 {
 		return func() {}, nil
 	}
-	if a.Driver == "container" && a.Handle != "" {
+	if a.inGuest() {
 		if x == nil {
 			return nil, fmt.Errorf("container exec required for commit hooks")
 		}

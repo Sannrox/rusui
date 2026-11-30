@@ -733,6 +733,10 @@ func scrubRefererGrant(h http.Header) {
 }
 
 func (s *Server) resolvePreviewService(w http.ResponseWriter, envRow *store.Environment, name string) (env.Service, bool) {
+	if machineRefused(envRow) {
+		http.Error(w, errMachineProfile.Error(), http.StatusConflict)
+		return env.Service{}, false
+	}
 	d := s.sessionEnvDriver(envRow)
 	if d == nil {
 		http.Error(w, "environment driver unavailable", http.StatusConflict)
@@ -767,6 +771,9 @@ func (s *Server) sessionEnvDriver(envRow *store.Environment) env.Driver {
 }
 
 func (s *Server) previewDial(envRow *store.Environment, port int) (string, error) {
+	if machineRefused(envRow) {
+		return "", errMachineProfile
+	}
 	d := s.sessionEnvDriver(envRow)
 	pf, ok := d.(env.PortForwarder)
 	if !ok || d == nil {

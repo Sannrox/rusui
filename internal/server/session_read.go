@@ -108,6 +108,9 @@ func (s *Server) workspaceDiff(page consolePage, envRow *store.Environment, hand
 	if page.FilesErr != "" {
 		return "", page.FilesErr
 	}
+	if machineRefused(envRow) {
+		return "", errMachineProfile.Error()
+	}
 	if envRow != nil && envRow.Driver == env.KindContainer {
 		return s.containerDiff(envRow)
 	}

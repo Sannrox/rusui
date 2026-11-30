@@ -291,7 +291,22 @@ func main() {
 	tlsCert := os.Getenv("RUSUI_TLS_CERT")
 	tlsKey := os.Getenv("RUSUI_TLS_KEY")
 	planeCA := os.Getenv("RUSUI_PLANE_CA")
-	if rt, err := envpkg.LookRuntime(); err == nil {
+	profile, err := envpkg.Profile(os.Getenv)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if profile == envpkg.KindMachine {
+		scope, err := store.PlaneID(st)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if m, reason := machineDriver(os.Getenv, planeCA, scope); reason != "" {
+			log.Printf("env: %s; no guest driver configured, sessions are refused", reason)
+			eng.GuestRefusal = reason
+		} else {
+			eng.Container = m
+		}
+	} else if rt, err := envpkg.LookRuntime(); err == nil {
 		if tlsCert == "" || tlsKey == "" {
 			log.Printf("env: container runtime present but RUSUI_TLS_CERT and RUSUI_TLS_KEY unset; container driver disabled")
 		} else {
@@ -583,4 +598,17 @@ func openPlaneStore(dbPath, storeURL string) (*store.Store, error) {
 	}
 	st.Dir = filepath.Dir(dbPath)
 	return st, nil
+}
+
+// machineDriver is the machine profile's driver (ADR 0094), or why the
+// runner cannot provide the profile. There is no fallback to container.
+func machineDriver(getenv func(string) string, planeCA, scope string) (envpkg.Machine, string) {
+	if getenv("RUSUI_TLS_CERT") == "" || getenv("RUSUI_TLS_KEY") == "" {
+		return envpkg.Machine{}, "isolation profile machine: RUSUI_TLS_CERT and RUSUI_TLS_KEY are unset"
+	}
+	b, err := envpkg.LookMachineBackend(getenv(envpkg.MachineBackendEnv))
+	if err != nil {
+		return envpkg.Machine{}, "isolation profile machine: " + err.Error()
+	}
+	return envpkg.NewMachine(b, getenv("RUSUI_GUEST_IMAGE"), planeCA, scope), ""
 }

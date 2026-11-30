@@ -48,9 +48,11 @@ func (e *Engine) driverFor(kind string) (env.Driver, error) {
 	switch kind {
 	case "", env.KindProcess:
 		return e.envDriver(), nil
-	case env.KindContainer:
-		if e.Container == nil {
-			return nil, fmt.Errorf("env: container driver not configured")
+	case env.KindContainer, env.KindMachine:
+		// A row of the other guest kind is never handed to this runner's
+		// driver: a container id means nothing to a machine backend.
+		if e.Container == nil || e.Container.Kind() != kind {
+			return nil, fmt.Errorf("env: %s driver not configured", kind)
 		}
 		return e.Container, nil
 	default:
@@ -422,7 +424,7 @@ func (e *Engine) SleepIdleEnvironments() error {
 	if e.EnvIdleSleep <= 0 {
 		return nil
 	}
-	rows, err := store.ListIdleContainerEnvironments(e.Store, e.now(), e.envTTL(), e.EnvIdleSleep)
+	rows, err := store.ListIdleGuestEnvironments(e.Store, e.now(), e.envTTL(), e.EnvIdleSleep)
 	if err != nil {
 		return err
 	}
@@ -492,8 +494,15 @@ func (e *Engine) canProvision() bool {
 }
 
 func (e *Engine) imageIdentity() string {
-	if c, ok := e.Container.(env.Container); ok && c.Image != "" {
-		return c.Image
+	var image string
+	switch c := e.Container.(type) {
+	case env.Container:
+		image = c.Image
+	case env.Machine:
+		image = c.Image
+	}
+	if image != "" {
+		return image
 	}
 	return env.KindProcess
 }
@@ -506,6 +515,9 @@ func (e *Engine) EnsureSessionEnvironment(turnID int64, item snapshot.Item) erro
 }
 
 func (e *Engine) ensureSessionEnvironment(turnID int64, item snapshot.Item) error {
+	if e.GuestRefusal != "" {
+		return e.refuseSessionEnvironment(turnID)
+	}
 	if !e.canProvision() {
 		return nil
 	}
@@ -533,7 +545,7 @@ func (e *Engine) ensureSessionEnvironment(turnID int64, item snapshot.Item) erro
 	}
 	kind := env.KindProcess
 	if e.Container != nil {
-		kind = env.KindContainer
+		kind = e.Container.Kind()
 	}
 	_, entry, err := e.SessionGuest(sess.ID)
 	if err != nil {
@@ -640,6 +652,28 @@ func (e *Engine) ensureSessionEnvironment(turnID int64, item snapshot.Item) erro
 		return err
 	}
 	return store.UpdateEnvironment(e.Store, *envRow)
+}
+
+// refuseSessionEnvironment fails a turn whose runner cannot provide its
+// configured isolation profile, before any driver call. The reason is
+// stored as the session environment's failed setup output, where the
+// operator reads why an environment did not come up.
+func (e *Engine) refuseSessionEnvironment(turnID int64) error {
+	err := fmt.Errorf("env: session refused: %s", e.GuestRefusal)
+	turn, terr := store.GetTurn(e.Store, turnID)
+	if terr != nil {
+		return errors.Join(err, terr)
+	}
+	sess, serr := store.GetSession(e.Store, turn.SessionID)
+	if serr != nil {
+		return errors.Join(err, serr)
+	}
+	if sess.EnvironmentID != store.DefaultEnvironmentID {
+		e.recordCaptures(sess.EnvironmentID, env.CaptureSetup, []env.Capture{{
+			Kind: env.CaptureSetup, Ran: true, Failed: true, Output: []byte(err.Error() + "\n"),
+		}})
+	}
+	return err
 }
 
 func (e *Engine) applySessionSize(spec *EnvSpec, sess *store.Session) {

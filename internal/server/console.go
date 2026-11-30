@@ -549,6 +549,10 @@ func (s *Server) sessionPage(r *http.Request, id int64) (consolePage, error) {
 		page.FilesErr = "workspace unavailable or expired"
 		return page, nil
 	}
+	if machineRefused(envRow) {
+		page.FilesErr = errMachineProfile.Error()
+		return page, nil
+	}
 	if envRow.Driver == env.KindContainer {
 		names, state := s.containerNames(envRow)
 		if state != "" {
@@ -709,6 +713,9 @@ func (s *Server) containerInspector() (env.WorkspaceInspector, bool) {
 // driver: the host directory for a process workspace, the runtime for a
 // container (#440). fileState is empty when body is the text or diff.
 func (s *Server) inspectFile(envRow *store.Environment, handle, envState, rel string, asDiff bool) (string, string) {
+	if machineRefused(envRow) {
+		return "", errMachineProfile.Error()
+	}
 	if envRow == nil || envRow.Driver != env.KindContainer {
 		return inspectWorkspaceFile(handle, envState, rel, asDiff)
 	}

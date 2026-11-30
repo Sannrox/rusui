@@ -97,7 +97,10 @@ func (c Container) Destroy(handle string) error {
 // 0.1 s; a process that ignores TERM is killed after one second (#448).
 // The glob, loops, and read are shell builtins, so listing starts no
 // process of its own.
-const killGuestScript = `l=; for d in /proc/[0-9]*; do p=${d#/proc/}; [ "$p" = 1 ] || [ "$p" = "$$" ] || l="$l $p"; done; [ -n "$l" ] || exit 0; kill -TERM $l 2>/dev/null; i=0; while :; do a=; for p in $l; do s=Z; { while read -r k v r; do [ "$k" = State: ] && { s=$v; break; }; done < /proc/$p/status; } 2>/dev/null; [ "$s" = Z ] || a="$a $p"; done; [ -n "$a" ] || exit 0; [ $i -lt 10 ] || break; sleep 0.1 2>/dev/null || sleep 1; i=$((i+1)); done; kill -KILL $a 2>/dev/null; exit 0`
+const killGuestScript = `l=; for d in /proc/[0-9]*; do p=${d#/proc/}; [ "$p" = 1 ] || [ "$p" = "$$" ] || l="$l $p"; done; ` + killGuestTail
+
+// killGuestTail signals the processes listed in $l and waits for them.
+const killGuestTail = `[ -n "$l" ] || exit 0; kill -TERM $l 2>/dev/null; i=0; while :; do a=; for p in $l; do s=Z; { while read -r k v r; do [ "$k" = State: ] && { s=$v; break; }; done < /proc/$p/status; } 2>/dev/null; [ "$s" = Z ] || a="$a $p"; done; [ -n "$a" ] || exit 0; [ $i -lt 10 ] || break; sleep 0.1 2>/dev/null || sleep 1; i=$((i+1)); done; kill -KILL $a 2>/dev/null; exit 0`
 
 func (c Container) KillGuest(handle string) error {
 	if handle == "" || c.RT == nil {

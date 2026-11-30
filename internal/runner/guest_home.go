@@ -15,7 +15,7 @@ import (
 // Codex repository config is refused because CODEX_HOME alone does not
 // disable its project configuration layers.
 func prepareGuestHome(x StdioExec, a *Assignment, workspace string) (string, func(), error) {
-	if a.Driver == "container" && a.Handle != "" {
+	if a.inGuest() {
 		script := `if [ "$1" = codex ] && [ -e .codex ]; then printf 'repo-config'; exit 1; fi
 umask 077
 mktemp -d /tmp/rusui-guest-XXXXXXXXXX`
@@ -83,7 +83,7 @@ func sessionStateDir(x StdioExec, a *Assignment) (string, error) {
 		return "", nil
 	}
 	session := strconv.FormatInt(a.SessionID, 10)
-	if a.Driver == "container" && a.Handle != "" {
+	if a.inGuest() {
 		want := "/tmp/rusui-state-s" + session
 		out, err := guestOutput(x, a, "", "sh", "-c", containerStateScript, "rusui-guest-state", want)
 		if err != nil || string(out) != want {
