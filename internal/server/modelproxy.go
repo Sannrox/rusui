@@ -45,12 +45,6 @@ const (
 	ProviderOpenAI    = "openai"
 )
 
-var defaultModelOrigins = map[string]string{
-	ProviderXAI:       "https://api.x.ai",
-	ProviderAnthropic: "https://api.anthropic.com",
-	ProviderOpenAI:    "https://api.openai.com",
-}
-
 // ModelConfig is the plane side of the model proxy: which provider the
 // guest speaks, the upstream to forward to, and the key sent upstream.
 type ModelConfig struct {
@@ -58,7 +52,7 @@ type ModelConfig struct {
 	GuestModel string // operator-named id; empty means unset
 	Provider   string
 	Key        string
-	Origin     *url.URL // operator upstream (gateway or CLI proxy); nil uses the provider default
+	Origin     *url.URL // admitting gateway or CLI proxy; nil refuses
 }
 
 // ModelConfigFromEnv reads RUSUI_GUEST, RUSUI_GUEST_MODEL,
@@ -151,13 +145,12 @@ func (s *Server) modelProxy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "auth", http.StatusUnauthorized)
 		return
 	}
-	// A key alone uses the provider's API; an operator upstream (gateway or
-	// CLI proxy) may run without one. Neither fails closed.
-	if s.ModelKey == "" && s.ModelOrigin == nil {
+	// Model calls leave only through the configured admitting gateway.
+	if s.ModelOrigin == nil {
 		http.Error(w, "model upstream unset", http.StatusServiceUnavailable)
 		return
 	}
-	upstream := s.modelOrigin()
+	upstream := s.ModelOrigin
 	proxy := httputil.NewSingleHostReverseProxy(upstream)
 	orig := proxy.Director
 	proxy.Director = func(req *http.Request) {
@@ -198,12 +191,4 @@ func (s *Server) modelProvider() string {
 		return ProviderXAI
 	}
 	return s.ModelProvider
-}
-
-func (s *Server) modelOrigin() *url.URL {
-	if s.ModelOrigin != nil {
-		return s.ModelOrigin
-	}
-	u, _ := url.Parse(defaultModelOrigins[s.modelProvider()])
-	return u
 }

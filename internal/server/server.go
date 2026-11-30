@@ -50,7 +50,7 @@ type Server struct {
 	OTelEndpoint  string // unset: no export; a dead collector must not fail a turn
 	ModelProvider string // ProviderXAI (default) or ProviderAnthropic
 	ModelKey      string
-	ModelOrigin   *url.URL // operator model upstream; keyless forwarding allowed
+	ModelOrigin   *url.URL // admitting gateway or CLI proxy; nil refuses model calls
 	// MCPGatewayKey signs the subject token the MCP proxy presents to
 	// defaults.mcp_gateway. Empty refuses gateway-mode calls.
 	MCPGatewayKey    string

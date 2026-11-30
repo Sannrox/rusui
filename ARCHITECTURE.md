@@ -833,7 +833,7 @@ is a refusal, not a prompt.
 The plane mints no third-party identity (registry, object store, private
 network) for the guest
 ([ADR 0033](docs/decisions/0033-third-party-identity-deferred.md)).
-Missing App key or xAI key fails closed. A plane CA lives in the guest
+Missing App key or model upstream (`RUSUI_MODEL_UPSTREAM`) fails closed. A plane CA lives in the guest
 image. Snapshot prepare uses a read-only grant through the same git
 proxy.
 

@@ -166,7 +166,7 @@ reported and exits successfully.
 | `RUSUI_GUEST_VERSION` | no | Pinned guest version recorded on a Turn measurement when set. Unset stays unknown. |
 | `RUSUI_OTEL_ENDPOINT` | no | Optional collector URL. Unset: measurements stay on the plane and nothing is exported. A collector that is down does not fail the Turn. An exported `turn` span joins a valid inbound `traceparent` when one was present at admit. |
 | `RUSUI_GUEST_MODEL` | Claude or shikigami guest | Claude sends the id as `ANTHROPIC_MODEL` and requires it for readiness. Shikigami uses the id in its HTTP configuration; omitted or `auto` selects `gpt-4.1-mini` in the pinned adapter. A model list does not prove this id can prompt. The Grok harness does not take this id. |
-| `RUSUI_MODEL_UPSTREAM` | no | http(s) URL replacing the provider API, e.g. a gateway or a CLI proxy on the plane host. With it set, the provider key may be empty. |
+| `RUSUI_MODEL_UPSTREAM` | for model calls | http(s) URL of the admitting gateway or CLI proxy. Unset refuses model calls (HTTP 503); a provider key does not fall through to a provider default. With it set, the provider key may be empty. |
 | `RUSUI_AGENT_GITHUB_TOKEN` | ignored | Guests never receive a GitHub credential ([ADR 0080](decisions/0080-turns-propose-writes-go-through-actions.md)). Kept so existing configs start. |
 | `RUSUI_PUBLICATION` | no | `plane` is required for GitHub writes ([ADR 0044](decisions/0044-plane-publishes-from-turn-result.md), [ADR 0080](decisions/0080-turns-propose-writes-go-through-actions.md)). It needs GitHub App credentials or the plane exits. Implement guests hold no credential; Complete records `write.propose`; `POST /sessions/{id}/write-actions` applies it as the App. `agent` records proposals that cannot be applied. |
 | `RUSUI_CORE_URL` | no | Core HTTP/JSON base URL for definition drafts ([ADR 0084](decisions/0084-core-draft-actions.md)). Draft RPCs are experimental on core (`SEKAI_EXPERIMENTAL_RPCS`). Unset: Complete still records `core.draft`; apply refuses. The guest never receives this URL. |
@@ -182,15 +182,13 @@ reported and exits successfully.
 ### Model upstream
 
 The guest only ever holds its guest grant; the plane model proxy strips
-it and sends the operator's credential upstream. The upstream is, in order:
-
-1. `RUSUI_MODEL_UPSTREAM` when set: a gateway or a **CLI proxy** that uses
-   your own CLI login on the plane host, such as
-   [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI). The provider
-   key, if set, is forwarded as the proxy's client key.
-2. The provider API (`https://api.x.ai` or `https://api.anthropic.com`)
-   with the provider key.
-3. Neither: the proxy answers 503.
+it and sends the operator's credential upstream. Model calls leave only
+through `RUSUI_MODEL_UPSTREAM`: an admitting gateway or a **CLI proxy**
+that uses your own CLI login on the plane host, such as
+[CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI). The provider
+key, if set, is forwarded as the gateway credential. Unset, or a
+gateway that is stopped or refuses, is a refusal, not a provider
+completion. A provider key alone does not admit.
 
 Upstream failures answer 502 and are logged without the provider key, the
 guest grant, or `RUSUI_MODEL_UPSTREAM` itself, which may carry a gateway
