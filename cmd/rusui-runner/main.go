@@ -68,7 +68,17 @@ func main() {
 		fmt.Fprintln(os.Stderr, "need at least one -repo or -project, and -driver or -acp")
 		os.Exit(1)
 	}
-	c := &runner.Client{Base: *base, Bootstrap: *token, Repos: append([]string(nil), repos...), Name: *name, Commit: GitCommit}
+	profile, err := env.Profile(os.Getenv)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if profile == env.KindMachine && *driver != "" {
+		// The process driver runs on the host; machine never falls back (ADR 0094 D6).
+		fmt.Fprintln(os.Stderr, "-driver runs turns on the host; isolation profile machine refuses it, use -acp")
+		os.Exit(1)
+	}
+	c := &runner.Client{Base: *base, Bootstrap: *token, Repos: append([]string(nil), repos...), Name: *name, Commit: GitCommit, Profile: profile}
 	if strings.HasPrefix(*base, "https://") {
 		if *caFile == "" {
 			fmt.Fprintln(os.Stderr, "need -ca or RUSUI_PLANE_CA for an https plane URL")
@@ -81,11 +91,6 @@ func main() {
 		}
 		hc.Timeout = 30 * time.Second
 		c.HTTP = hc
-	}
-	profile, err := env.Profile(os.Getenv)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
 	}
 	if profile == env.KindMachine {
 		// No fallback: without the backend a guest turn has no exec and fails.

@@ -35,9 +35,13 @@ type Client struct {
 	Name      string
 	// Commit is the runner binary's git commit. The plane refuses a
 	// hello from a different commit when both sides know theirs.
-	Commit   string
-	HTTP     *http.Client
-	Exec     StdioExec
+	Commit string
+	HTTP   *http.Client
+	Exec   StdioExec
+	// Profile is the runner's configured isolation profile (ADR 0094 D6).
+	// Under machine the runner runs a turn only in a machine guest and
+	// never on the host; container or empty keeps the plane's choice.
+	Profile  string
 	nextRepo int
 }
 
@@ -461,6 +465,20 @@ func (a *Assignment) inGuest() bool {
 	return rusuienv.GuestKind(a.Driver) && a.Handle != ""
 }
 
+// ErrProfileRefused is a turn a machine runner will not run: anything but a
+// machine guest would start on the host or a weaker profile (ADR 0094 D4,
+// D6). The runner never falls back.
+var ErrProfileRefused = errors.New("runner: isolation profile machine refuses")
+
+// refuseUnderProfile returns ErrProfileRefused with the reason when the
+// runner's profile does not allow a. Call it before anything starts for a.
+func (c *Client) refuseUnderProfile(a *Assignment) error {
+	if c.Profile != rusuienv.KindMachine || (a.Driver == rusuienv.KindMachine && a.Handle != "") {
+		return nil
+	}
+	return fmt.Errorf("%w turn %d: driver %q handle set=%v is not a machine guest", ErrProfileRefused, a.TurnID, a.Driver, a.Handle != "")
+}
+
 func (a *Assignment) guestToken() string {
 	if a == nil {
 		return ""
@@ -635,8 +653,13 @@ func OneTurn(ctx context.Context, c *Client, command []string) error {
 	return err
 }
 
+// OneTurnWithOutcome runs one claimed turn with the process driver on the
+// host. A machine runner never claims for it.
 func OneTurnWithOutcome(ctx context.Context, c *Client, command []string) (ClaimOutcome, error) {
 	var outcome ClaimOutcome
+	if c.Profile == rusuienv.KindMachine {
+		return outcome, fmt.Errorf("%w the process driver: it runs on the host", ErrProfileRefused)
+	}
 	if err := c.Hello(); err != nil {
 		return outcome, err
 	}
