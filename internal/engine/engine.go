@@ -792,10 +792,12 @@ func (e *Engine) expireLeaseTx(tx *store.Tx, j *store.Job) error {
 }
 
 // ExpireOverdueLeases fails turns whose execution deadline has passed and
-// requeues lost-heartbeat leases. Claim also runs this per repo; Recover
+// requeues lost-heartbeat leases. A lost holder's container or machine
+// guest is stopped first, which expires its lease. Claim also runs this per repo; Recover
 // and the scheduler run it so a deadline-exhausted turn does not wait for
 // the next claim.
 func (e *Engine) ExpireOverdueLeases() error {
+	e.stopLostGuests()
 	return e.tx(func(tx *store.Tx) error {
 		return e.expireDueLeasesTx(tx, "", "")
 	})
@@ -811,6 +813,14 @@ func (e *Engine) expireDueLeasesTx(tx *store.Tx, repo, lane string) error {
 		return err
 	}
 	for _, j := range jobs {
+		// Fail closed: a lapsed lease on a container or machine guest is
+		// expired only by stopLostGuests, once that guest is stopped.
+		if held, err := store.GuestHeldByLostLeaseTx(tx, j.ID, e.now()); err != nil || held {
+			if err != nil {
+				return err
+			}
+			continue
+		}
 		if err := e.expireLeaseTx(tx, j); err != nil {
 			return err
 		}
@@ -827,6 +837,9 @@ func (e *Engine) Claim(repo string) (*Claim, error) {
 // that token, the same lease is returned again instead of a new turn: the
 // runner retries with the token after losing the first response (#468).
 func (e *Engine) ClaimToken(repo, tokenHash string) (*Claim, error) {
+	// The inline lease expiry below may requeue a lost turn; its guest is
+	// stopped first.
+	e.stopLostGuests()
 	var c *Claim
 	replayed := false
 	reviewCountDay := ""

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -164,4 +165,64 @@ func (e *Engine) RetryApplyAttempts(fence store.PlaneLease) error {
 		}
 	}
 	return first
+}
+
+// lostGuestStopFence is how long a reservation to stop a lost guest is
+// owned before another pass may take it over. It outlasts any lifecycle
+// operation (a machine backend's is killed after five minutes), so a
+// stop still in flight never overlaps a second one.
+const lostGuestStopFence = 15 * time.Minute
+
+// stopLostGuests stops each container or machine guest that a lost lease
+// holder left running, then expires that lease; general lease recovery
+// leaves such leases alone (store.GuestHeldByLostLeaseTx). No guest runs
+// without a live owner, and the retried turn wakes the guest with start
+// and resume. The overdue lease is the durable marker: a crash before the
+// expiry commits leaves it, and once the reservation is older than
+// lostGuestStopFence the next pass stops again, which is safe to repeat
+// (ADR 0094 D2). A failed stop is reported and recovers the guest to
+// ready, as a failed sleep does; the turn stays leased and the next pass
+// retries.
+func (e *Engine) stopLostGuests() {
+	now := e.now()
+	rows, err := store.ListLostGuestEnvironments(e.Store, now, now.Add(-lostGuestStopFence))
+	if err != nil {
+		e.exception("list guests of lost leases: " + err.Error())
+		return
+	}
+	for i := range rows {
+		if err := e.stopLostGuest(&rows[i]); err != nil && !errors.Is(err, store.ErrEnvironmentBusy) {
+			e.exception(fmt.Sprintf("stop guest of lost lease on environment %d: %v", rows[i].ID, err))
+		}
+	}
+}
+
+func (e *Engine) stopLostGuest(envRow *store.Environment) error {
+	release, ok := e.beginEnvironmentOperation(envRow.ID)
+	if !ok {
+		return store.ErrEnvironmentBusy
+	}
+	defer release()
+	now := e.now()
+	reserved, err := store.ReserveLostGuestSleep(e.Store, envRow.ID, now, now.Add(-lostGuestStopFence))
+	if err != nil || !reserved {
+		return err
+	}
+	// A mismatched row is expired and left for the operator instead: not
+	// this runner's guest to stop.
+	if _, err := e.sleepReservedEnvironment(envRow); err != nil && !errors.Is(err, errGuestMismatch) {
+		return err
+	}
+	return e.tx(func(tx *store.Tx) error {
+		jobs, err := store.ListLostLeasesTx(tx, envRow.ID, e.now())
+		if err != nil {
+			return err
+		}
+		for _, j := range jobs {
+			if err := e.expireLeaseTx(tx, j); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
