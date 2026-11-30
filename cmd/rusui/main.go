@@ -295,16 +295,21 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	var machineProfile *ops.MachineProfile
 	if profile == envpkg.KindMachine {
 		scope, err := store.PlaneID(st)
 		if err != nil {
 			log.Fatal(err)
 		}
-		if m, reason := machineDriver(os.Getenv, planeCA, scope); reason != "" {
+		m, reason := machineDriver(os.Getenv, planeCA, scope)
+		machineProfile = ops.NewMachineProfile(os.Getenv(envpkg.MachineBackendEnv), reason)
+		if reason != "" {
 			log.Printf("env: %s; no guest driver configured, sessions are refused", reason)
 			eng.GuestRefusal = reason
 		} else {
 			eng.Container = m
+			eng.PublicFence = machineProfile.Refusal
+			go machineProfile.Run(ops.MachineProbe{Driver: m, PlaneURL: ops.PlaneBaseURL(*addr, os.Getenv)}, machineProfileRetry)
 		}
 	} else if rt, err := envpkg.LookRuntime(); err == nil {
 		if tlsCert == "" || tlsKey == "" {
@@ -393,6 +398,7 @@ func main() {
 		GuestHTTPSOnly:    tlsCert != "" && tlsKey != "",
 		PreviewBase:       os.Getenv("RUSUI_PREVIEW_BASE"),
 		GitCommit:         GitCommit,
+		MachineProfile:    machineProfile,
 	}
 	sessionURL, err := server.ParseSessionURL(os.Getenv("RUSUI_SESSION_URL"))
 	if err != nil {
@@ -599,6 +605,10 @@ func openPlaneStore(dbPath, storeURL string) (*store.Store, error) {
 	st.Dir = filepath.Dir(dbPath)
 	return st, nil
 }
+
+// machineProfileRetry is the wait between machine_profile runs until one
+// passes; until then /readyz is not ready and public work is refused.
+const machineProfileRetry = 2 * time.Minute
 
 // machineDriver is the machine profile's driver (ADR 0094), or why the
 // runner cannot provide the profile. There is no fallback to container.

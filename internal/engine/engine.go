@@ -82,6 +82,11 @@ type Engine struct {
 	// unavailable. Every session environment is refused with it; the
 	// runner never falls back to a weaker profile (ADR 0094 D4).
 	GuestRefusal string
+	// PublicFence, on a machine runner, reports why public-repository work
+	// may not start ("" when it may): the machine_profile check has not
+	// passed. Such a session is refused before any environment is created,
+	// with no fallback to another profile (ADR 0094 D7).
+	PublicFence func() string
 	// ConformanceKey signs and verifies generic ACP guest receipts
 	// (ADR 0082). Without it no generic ACP guest is admitted.
 	ConformanceKey []byte

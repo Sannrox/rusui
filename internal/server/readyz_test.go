@@ -156,3 +156,82 @@ func TestReadyzUnavailableWhenPlaneDown(t *testing.T) {
 		t.Fatalf("code %d", res.StatusCode)
 	}
 }
+
+// A machine runner without a container CLI is ready only while its
+// machine_profile check passes; /readyz names the backend and its digest.
+// A container runner has no such check.
+func TestReadyzReportsMachineProfile(t *testing.T) {
+	t.Parallel()
+	e, _, _ := eventEnv(t)
+	dir := t.TempDir()
+	pol := filepath.Join(dir, "policy.yaml")
+	b, err := os.ReadFile(filepath.Join("..", "..", "policy.example.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(pol, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	vars := map[string]string{env.ProfileEnv: env.KindMachine, "RUSUI_GUEST_IMAGE": "rusui-guest:test"}
+	for _, k := range []string{"RUSUI_TLS_CERT", "RUSUI_TLS_KEY", "RUSUI_PLANE_CA"} {
+		vars[k] = filepath.Join(dir, k)
+		if err := os.WriteFile(vars[k], []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	serve := func(profile *ops.MachineProfile, getenv func(string) string, look func() (env.Runtime, error)) string {
+		srv := &Server{Eng: e, PolicyPath: pol, Addr: "127.0.0.1:8080", DiagnoseLookRuntime: look, DiagnoseEnv: getenv, MachineProfile: profile}
+		hs := httptest.NewServer(srv.Handler())
+		t.Cleanup(hs.Close)
+		return hs.URL
+	}
+	get := func(base string) (int, ops.Report) {
+		t.Helper()
+		res, err := http.Get(base + "/readyz")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		var rep ops.Report
+		if err := json.NewDecoder(res.Body).Decode(&rep); err != nil {
+			t.Fatal(err)
+		}
+		return res.StatusCode, rep
+	}
+	machineCheck := func(rep ops.Report) (ops.Check, bool) {
+		for _, c := range rep.Checks {
+			if c.Name == ops.MachineProfileName {
+				return c, true
+			}
+		}
+		return ops.Check{}, false
+	}
+
+	profile := ops.NewMachineProfile("/opt/backend", "")
+	machine := serve(profile, func(k string) string { return vars[k] }, func() (env.Runtime, error) { return nil, fmt.Errorf("no container CLI") })
+	failed := ops.Check{Name: ops.MachineProfileName, Blocker: true, Status: ops.StatusMisconfigured, Detail: "guest has a network device", Backend: "/opt/backend", Digest: "sha256:abc"}
+	profile.Record(failed)
+	code, rep := get(machine)
+	if c, ok := machineCheck(rep); code != http.StatusServiceUnavailable || rep.Ready || !ok || c != failed {
+		t.Fatalf("failing check: %d %+v", code, rep)
+	}
+
+	passed := failed
+	passed.Status, passed.Detail = ops.StatusReady, "verified"
+	profile.Record(passed)
+	if code, rep := get(machine); code != http.StatusOK || !rep.Ready {
+		t.Fatalf("passing check: %d %+v", code, rep)
+	}
+
+	container := serve(nil, func(k string) string {
+		if k == env.ProfileEnv {
+			return ""
+		}
+		return vars[k]
+	}, func() (env.Runtime, error) { return env.DockerCLI{Bin: "docker"}, nil })
+	if code, rep := get(container); code != http.StatusOK || !rep.Ready {
+		t.Fatalf("container runner: %d %+v", code, rep)
+	} else if _, ok := machineCheck(rep); ok {
+		t.Fatalf("container runner reports %s", ops.MachineProfileName)
+	}
+}

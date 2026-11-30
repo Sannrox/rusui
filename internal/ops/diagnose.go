@@ -30,6 +30,10 @@ type Check struct {
 	Status  string `json:"status"`
 	Detail  string `json:"detail"`
 	Blocker bool   `json:"blocker"`
+	// Backend and Digest name the machine backend program a
+	// machine_profile check verified (ADR 0094 D4).
+	Backend string `json:"backend,omitempty"`
+	Digest  string `json:"digest,omitempty"`
 }
 
 type Report struct {
@@ -68,10 +72,15 @@ func Diagnose(opt Options) Report {
 	r.add(checkPolicy(opt.PolicyPath))
 	r.add(checkLoopback(opt.Addr, getenv))
 	rt, rtErr := look()
-	r.add(checkRuntime(rt, rtErr))
-	r.add(checkGuestImage(getenv, rtErr == nil))
-	r.add(checkPlaneTLS(getenv, rtErr == nil))
-	r.add(checkPlaneCA(getenv, rtErr == nil))
+	// A machine runner needs no container CLI; its guests still need the
+	// image, plane TLS, and CA (ADR 0094).
+	profile, _ := env.Profile(getenv)
+	machine := profile == env.KindMachine
+	r.add(checkRuntime(rt, rtErr, machine))
+	guests := rtErr == nil || machine
+	r.add(checkGuestImage(getenv, guests))
+	r.add(checkPlaneTLS(getenv, guests))
+	r.add(checkPlaneCA(getenv, guests))
 	r.add(checkPlane(opt.PlaneURL, opt.HTTP, opt.CAFile))
 	if opt.Store != nil {
 		r.add(checkStore(opt.Store))
@@ -140,8 +149,13 @@ func checkLoopback(addr string, getenv func(string) string) Check {
 	return c
 }
 
-func checkRuntime(_ env.Runtime, err error) Check {
+func checkRuntime(_ env.Runtime, err error, machine bool) Check {
 	c := Check{Name: "runtime", Blocker: true}
+	if err != nil && machine {
+		c.Status, c.Blocker = StatusReady, false
+		c.Detail = "machine profile: no container CLI needed"
+		return c
+	}
 	if err != nil {
 		c.Status = StatusUnavailable
 		c.Detail = "docker or podman not found"

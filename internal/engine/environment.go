@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -569,7 +570,12 @@ func (e *Engine) EnsureSessionEnvironment(turnID int64, item snapshot.Item) erro
 
 func (e *Engine) ensureSessionEnvironment(turnID int64, item snapshot.Item) error {
 	if e.GuestRefusal != "" {
-		return e.refuseSessionEnvironment(turnID)
+		return e.refuseSessionEnvironment(turnID, e.GuestRefusal)
+	}
+	if e.PublicFence != nil && e.publicWork(item.Repo) {
+		if reason := e.PublicFence(); reason != "" {
+			return e.refuseSessionEnvironment(turnID, "public repository: "+reason)
+		}
 	}
 	if !e.canProvision() {
 		return nil
@@ -726,12 +732,30 @@ func (e *Engine) ensureSessionEnvironment(turnID int64, item snapshot.Item) erro
 	return store.UpdateEnvironment(e.Store, *envRow)
 }
 
+// publicWork reports whether repo is, or is a project that binds, a
+// visibility: public repository (ADR 0022 D1).
+func (e *Engine) publicWork(repo string) bool {
+	pol := e.PolicySnapshot()
+	if r, ok := pol.Repo(repo); ok {
+		return r.Visibility == "public"
+	}
+	slug, ok := policy.ParseProjectKey(repo)
+	if !ok {
+		return false
+	}
+	proj, _ := pol.Project(slug)
+	return slices.ContainsFunc(proj.Repos, func(name string) bool {
+		r, ok := pol.Repo(name)
+		return ok && r.Visibility == "public"
+	})
+}
+
 // refuseSessionEnvironment fails a turn whose runner cannot provide its
 // configured isolation profile, before any driver call. The reason is
 // stored as the session environment's failed setup output, where the
 // operator reads why an environment did not come up.
-func (e *Engine) refuseSessionEnvironment(turnID int64) error {
-	err := fmt.Errorf("env: session refused: %s", e.GuestRefusal)
+func (e *Engine) refuseSessionEnvironment(turnID int64, reason string) error {
+	err := fmt.Errorf("env: session refused: %s", reason)
 	turn, terr := store.GetTurn(e.Store, turnID)
 	if terr != nil {
 		return errors.Join(err, terr)

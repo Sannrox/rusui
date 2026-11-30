@@ -21,6 +21,7 @@ import (
 	"github.com/sannrox/rusui/internal/gh"
 	"github.com/sannrox/rusui/internal/gl"
 	"github.com/sannrox/rusui/internal/oidc"
+	"github.com/sannrox/rusui/internal/ops"
 	"github.com/sannrox/rusui/internal/policy"
 	"github.com/sannrox/rusui/internal/slack"
 	"github.com/sannrox/rusui/internal/store"
@@ -79,6 +80,9 @@ type Server struct {
 	DiagnoseLookRuntime func() (env.Runtime, error)
 	DiagnoseEnv         func(string) string
 	DiagnoseHTTP        *http.Client
+	// MachineProfile, on a machine runner, is the latest machine_profile
+	// result that /readyz reports (ADR 0094 D4). Nil on a container runner.
+	MachineProfile *ops.MachineProfile
 	PreviewBase         string // different origin from the plane, e.g. http://127.0.0.1:9xxx
 	// GitCommit is this plane binary's git commit. A runner hello with a
 	// different known commit is refused (ADR 0086 version tuple).
