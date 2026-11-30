@@ -27,6 +27,11 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 		HTTP:        s.DiagnoseHTTP,
 		Store:       s.Eng.Store.Ping,
 	})
+	if s.MachineProfile != nil {
+		c := s.MachineProfile.Check()
+		rep.Checks = append(rep.Checks, c)
+		rep.Ready = rep.Ready && c.Status == ops.StatusReady
+	}
 	w.Header().Set("Content-Type", "application/json")
 	if !rep.Ready {
 		w.WriteHeader(http.StatusServiceUnavailable)

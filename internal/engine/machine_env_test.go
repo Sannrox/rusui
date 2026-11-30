@@ -114,3 +114,33 @@ func TestUnavailableMachineProfileRefusesSessionWithReason(t *testing.T) {
 		t.Fatalf("recorded reason %+v %v", caps, err)
 	}
 }
+
+// On a machine runner whose machine_profile check has not passed, a
+// public-repository session is refused with the reason recorded and no
+// machine is created (ADR 0094 D7).
+func TestUnverifiedMachineProfileRefusesPublicRepositorySession(t *testing.T) {
+	h := setup(t)
+	f, err := env.NewFakeMachineBackend(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.e.Container = env.NewMachine(env.MachineBackend{Path: f.Path, Log: io.Discard}, "rusui-guest:test", "", "")
+	const reason = "machine profile not verified: guest has a network device"
+	h.e.PublicFence = func() string { return reason }
+	h.putRefresh(issue(1))
+	claim, err := h.e.Claim("example/test-repo")
+	if claim != nil || err == nil || !strings.Contains(err.Error(), reason) {
+		t.Fatalf("claim %+v %v", claim, err)
+	}
+	if calls := f.Calls(); len(calls) != 0 {
+		t.Fatalf("backend called: %q", calls)
+	}
+	var sessionID int64
+	if err := h.st.DB.QueryRow(`SELECT id FROM sessions ORDER BY id DESC LIMIT 1`).Scan(&sessionID); err != nil {
+		t.Fatal(err)
+	}
+	caps, err := store.ListSessionCaptures(h.st, sessionID, store.CaptureListFilter{Kind: env.CaptureSetup})
+	if err != nil || len(caps) != 1 || !caps[0].Failed || !strings.Contains(caps[0].Output, reason) {
+		t.Fatalf("recorded reason %+v %v", caps, err)
+	}
+}

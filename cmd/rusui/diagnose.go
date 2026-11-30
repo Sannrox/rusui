@@ -46,7 +46,9 @@ func diagnoseMain(args []string, out io.Writer) int {
 		CAFile:     getenv("RUSUI_PLANE_CA"),
 		Env:        getenv,
 	}, getenv)
-	if rt, err := envpkg.LookRuntime(); err == nil && planeReady(rep) {
+	if profile, _ := envpkg.Profile(getenv); profile == envpkg.KindMachine {
+		addCheck(&rep, checkMachineProfile(getenv, planeURL))
+	} else if rt, err := envpkg.LookRuntime(); err == nil && planeReady(rep) {
 		addCheck(&rep, ops.CheckGuestLink(rt, getenv, planeURL))
 	}
 	enc := json.NewEncoder(out)
@@ -59,6 +61,16 @@ func diagnoseMain(args []string, out io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// checkMachineProfile verifies the machine profile through the configured
+// backend (ADR 0094 D4). It boots two throwaway machines.
+func checkMachineProfile(getenv func(string) string, planeURL string) ops.Check {
+	m, reason := machineDriver(getenv, getenv("RUSUI_PLANE_CA"), "")
+	if reason != "" {
+		return ops.NewMachineProfile(getenv(envpkg.MachineBackendEnv), reason).Check()
+	}
+	return ops.CheckMachineProfile(ops.MachineProbe{Driver: m, PlaneURL: planeURL})
 }
 
 // planeReady is whether the plane answered; the guest link check needs it.
