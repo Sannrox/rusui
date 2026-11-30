@@ -11,7 +11,12 @@ and `github.com` all fail while the plane answers through the link. CI
 runs it on Docker and fails when no runtime is present.
 `TestLiveCustomGuestReachesListedDestinationOnly` proves a `custom` egress
 guest reaches a listed name and not an unlisted name, port, or address.
-Podman and
+`TestLiveGuestCannotReachAnotherGuest` proves one guest reaches neither
+another guest's addresses nor its workspace. With
+`RUSUI_ISOLATION_PROFILE=machine`, `RUSUI_MACHINE_BACKEND` and
+`RUSUI_GUEST_IMAGE` set, the same tests run against `machine` guests
+instead, and skip when the backend or image is unset
+([live record](proofs/851-machine-profile.md)). Podman and
 cross-host combinations are not claimed.
 
 Container guests run with no network (`--network none`) and may reach
