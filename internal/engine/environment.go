@@ -60,6 +60,49 @@ func (e *Engine) driverFor(kind string) (env.Driver, error) {
 	}
 }
 
+// errGuestMismatch marks an environment expired because this runner cannot
+// drive its guest: the row's guest kind is not the configured isolation
+// profile, or the machine backend refused its handle (ADR 0094 D6).
+var errGuestMismatch = errors.New("env: environment expired on a driver mismatch")
+
+// guestMismatch reports why envRow's guest is not this runner's to drive,
+// or "" when it is. A row of the other guest kind is never handed to the
+// configured driver; without a guest driver nothing is compared.
+func (e *Engine) guestMismatch(envRow *store.Environment) string {
+	if envRow.Handle == "" || !env.GuestKind(envRow.Driver) || e.Container == nil || e.Container.Kind() == envRow.Driver {
+		return ""
+	}
+	return fmt.Sprintf("driver kind %s does not match isolation profile %s", envRow.Driver, e.Container.Kind())
+}
+
+// rowDriver is the driver for envRow. A row of the other guest kind is
+// expired first, without any driver call. The caller holds the
+// environment operation.
+func (e *Engine) rowDriver(envRow *store.Environment) (env.Driver, error) {
+	if reason := e.guestMismatch(envRow); reason != "" {
+		return nil, e.expireMismatched(envRow, reason)
+	}
+	return e.driverFor(envRow.Driver)
+}
+
+// expireMismatched marks envRow expired without calling any driver and
+// records why in the same transaction. Its machine or container and disk
+// stay for the operator to remove with the runtime that made them (ADR 0094
+// D6), so the receipt names the handle. It returns errGuestMismatch with that reason. The
+// caller holds the environment operation.
+func (e *Engine) expireMismatched(envRow *store.Environment, reason string) error {
+	detail := fmt.Sprintf("%s; %s %s is left for the operator", reason, envRow.Driver, envRow.Handle)
+	expired, err := store.ExpireEnvironmentWithReceipt(e.Store, envRow.ID, envRow.Handle, detail, e.now())
+	if err != nil {
+		return err
+	}
+	if !expired {
+		return store.ErrEnvironmentBusy // another operation changed the row first
+	}
+	envRow.State, envRow.Handle, envRow.SleptAt = store.EnvExpired, "", nil
+	return fmt.Errorf("%w: %s", errGuestMismatch, detail)
+}
+
 func (e *Engine) envTTL() time.Duration {
 	if e.EnvTTL > 0 {
 		return e.EnvTTL
@@ -258,7 +301,10 @@ func (e *Engine) sleepReservedEnvironment(envRow *store.Environment) (*store.Env
 		return nil, fmt.Errorf("env: sleep reservation lost, have %s", current.State)
 	}
 	envRow = current
-	d, err := e.driverFor(envRow.Driver)
+	d, err := e.rowDriver(envRow)
+	if errors.Is(err, errGuestMismatch) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, e.failSleep(envRow, err, nil)
 	}
@@ -373,11 +419,18 @@ func (e *Engine) wakeEnvironment(id int64, detail string, turnID int64) (*store.
 	if envRow.State != store.EnvSleeping {
 		return nil, fmt.Errorf("env: wake requires sleeping, have %s", envRow.State)
 	}
-	d, err := e.driverFor(envRow.Driver)
+	d, err := e.rowDriver(envRow)
+	if errors.Is(err, errGuestMismatch) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, e.failWake(envRow, err)
 	}
 	if err := d.Wake(envRow.Handle); err != nil {
+		if errors.Is(err, env.ErrHandleMismatch) {
+			// Another backend issued this handle: no further call with it.
+			return nil, e.expireMismatched(envRow, "the machine backend did not issue this handle")
+		}
 		return nil, e.failWake(envRow, withRollbackError(err, rollbackWake(d, envRow.Handle)))
 	}
 	if err := e.resumeAndStart(d, envRow.ID, envRow.Handle); err != nil {
@@ -543,6 +596,19 @@ func (e *Engine) ensureSessionEnvironment(turnID int64, item snapshot.Item) erro
 	if err != nil {
 		return err
 	}
+	if reason := e.guestMismatch(envRow); reason != "" {
+		// Fail closed before any driver call; the expired row sends the
+		// session to a new environment of this profile below.
+		release, ok := e.beginEnvironmentOperation(envRow.ID)
+		if !ok {
+			return store.ErrEnvironmentBusy
+		}
+		err := e.expireMismatched(envRow, reason)
+		release()
+		if !errors.Is(err, errGuestMismatch) {
+			return err
+		}
+	}
 	kind := env.KindProcess
 	if e.Container != nil {
 		kind = e.Container.Kind()
@@ -556,16 +622,22 @@ func (e *Engine) ensureSessionEnvironment(turnID int64, item snapshot.Item) erro
 		image = e.imageIdentity()
 	}
 	hash := SourceHash(image, pin, nil)
-	if envRow.Handle != "" && envRow.SourceHash == hash {
-		if envRow.State == store.EnvSleeping {
-			started := e.now()
-			_, err := e.wakeEnvironment(envRow.ID, "", turnID)
-			if err != nil {
-				return err
-			}
-			wake := e.now().Sub(started)
-			return store.NoteWake(e.Store, turnID, wake)
+	if envRow.Handle != "" && envRow.SourceHash == hash && envRow.State == store.EnvSleeping {
+		started := e.now()
+		_, err := e.wakeEnvironment(envRow.ID, "", turnID)
+		if err == nil {
+			return store.NoteWake(e.Store, turnID, e.now().Sub(started))
 		}
+		if !errors.Is(err, errGuestMismatch) {
+			return err
+		}
+		// The row expired without another driver call; the session
+		// materializes a new environment below.
+		if envRow, err = store.GetEnvironment(e.Store, envRow.ID); err != nil {
+			return err
+		}
+	}
+	if envRow.Handle != "" && envRow.SourceHash == hash {
 		if envRow.State != store.EnvReady {
 			return fmt.Errorf("env: session environment %d is %s", envRow.ID, envRow.State)
 		}
